@@ -68,6 +68,28 @@ jobs:
       - name: Types Check
         run: pnpm types:check
 
+  config-docs-check:
+    name: 📖 Config Docs Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      # Installs pnpm (version from packageManager) and Node, then runs `pnpm install`.
+      - name: Install pnpm, Node and packages
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@24
+          cache: true
+
+      - name: Config examples cover every option and match plugin output
+        run: pnpm vitest run packages/utils/config-examples
+      - name: Config docs schema is up to date
+        # The docs render each plugin's Config API Reference from this file. Regenerate it with
+        # `pnpm --filter website generate-config-schema` (see agents/config-options.md).
+        run: |
+          pnpm --filter website generate-config-schema
+          git diff --exit-code -- website/config.schema.json
+
   dev-tests:
     name: Validating dev-tests
     runs-on: ${{ matrix.os }}
