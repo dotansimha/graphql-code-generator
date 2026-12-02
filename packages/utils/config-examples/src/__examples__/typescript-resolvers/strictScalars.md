@@ -1,3 +1,5 @@
+> `strictScalars: true` generates normally once `scalars` maps every custom scalar.
+
 **Schema**
 
 ```graphql
