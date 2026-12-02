@@ -14,8 +14,8 @@ export type ConfigExample =
       note?: string;
       /** Minimal schema SDL for this option. */
       schema: string;
-      /** Minimal operation(s) and fragment(s) for this option. */
-      operation: string;
+      /** Minimal operation(s) and fragment(s) for this option. Leave out for plugins that only read the schema. */
+      operation?: string;
       /**
        * Configs to compare, one tab each, including any option they need (e.g. `enumType: 'native'`).
        * The first one is the default: it spells the default out (e.g. `{ maybeValue: 'T | null' }`), or
@@ -27,7 +27,8 @@ export type ConfigExample =
 
 export type ConfigExampleGenerate = (params: {
   schema: GraphQLSchema;
-  document: DocumentNode;
+  /** `undefined` when the example has no `operation`. */
+  document: DocumentNode | undefined;
   config: Record<string, unknown>;
 }) => Promise<string> | string;
 
@@ -54,7 +55,7 @@ export async function renderConfigExamples({
       try {
         const output = await generate({
           schema,
-          document: parse(example.operation),
+          document: example.operation === undefined ? undefined : parse(example.operation),
           config,
         });
         return output.trim();
@@ -71,10 +72,14 @@ export async function renderConfigExamples({
       );
     }
 
+    const operationBlock =
+      example.operation === undefined
+        ? undefined
+        : `**Operation**\n\n\`\`\`graphql\n${print(parse(example.operation))}\n\`\`\``;
     const blocks = [
       example.note && `> ${example.note}`,
       `**Schema**\n\n\`\`\`graphql\n${print(parse(example.schema))}\n\`\`\``,
-      `**Operation**\n\n\`\`\`graphql\n${print(parse(example.operation))}\n\`\`\``,
+      operationBlock,
       '**Generated TypeScript**',
       [
         '<div class="code-tabs" data-code-tabs>',

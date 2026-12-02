@@ -87,7 +87,9 @@ appear in `config.ts`:
 ```
 
 - `schema` and `operation`: the smallest schema and operation that show the option's effect, written
-  in the example itself.
+  in the example itself. Leave out `operation` for a plugin that only reads the schema (e.g.
+  `typescript-resolvers`): its `generate` runs the plugin without documents, and the file has no
+  **Operation** block.
 - `variants`: one config per value or form the option accepts (e.g. `true` and the object form).
   Each option has one example: put every form in its variants. When the option needs another option
   to have an effect, put that option in every variant too (e.g.
@@ -153,7 +155,8 @@ section (`<details>`).
 
 ## Output format
 
-Each option's file has **Schema**, **Operation** and **Generated TypeScript** blocks, with one tab
-per variant, labelled with the variant's config as JSON (a variant that throws shows
-`// throws: <message>`). The files are formatted with the repo's Prettier config. Until the docs
-site supports these tabs, each variant shows as its label followed by its code block.
+Each option's file has **Schema**, **Operation** (only when the example has an `operation`) and
+**Generated TypeScript** blocks, with one tab per variant, labelled with the variant's config as
+JSON (a variant that throws shows `// throws: <message>`). The files are formatted with the repo's
+Prettier config. Until the docs site supports these tabs, each variant shows as its label followed
+by its code block.
