@@ -282,8 +282,11 @@ export type MyPluginConfig = {
 - `identifier`: name of the config interface/type
 - `name`: name of your plugin package
 
-3. Add an example for each documented option in `packages/utils/config-examples`. The CI's "Config
-   Docs Check" runs these examples and fails when they are missing or out of date. See the
+3. Add an example for each documented option in `packages/utils/config-examples`. If the plugin has
+   no spec there yet, create `packages/utils/config-examples/src/<plugin>.spec.ts` (based on
+   `src/typescript-operations.spec.ts`) and add the plugin to that package's `devDependencies`. The
+   CI's "Config Docs Check" only runs the specs that exist, and a spec fails when one of its
+   plugin's documented options has no example. See the
    [config options guide](https://github.com/dotansimha/graphql-code-generator/blob/master/agents/config-options.md)
    for the full checklist.
 
