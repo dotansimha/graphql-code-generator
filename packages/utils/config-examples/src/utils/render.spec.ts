@@ -85,6 +85,21 @@ describe('renderConfigExamples', () => {
     ).rejects.toThrow('strict has more than one example');
   });
 
+  it('leaves out the Operation block when the example has no operation', async () => {
+    const byOption = await renderConfigExamples({
+      generate: ({ document }) => (document === undefined ? 'no document' : 'has document'),
+      examples: [
+        { option: 'strict', schema, variants: [{ strict: false }] },
+        { option: 'loose', schema, operation, variants: [{ loose: false }] },
+      ],
+    });
+
+    expect(byOption.strict).not.toContain('**Operation**');
+    expect(byOption.strict).toContain('no document');
+    expect(byOption.loose).toContain('**Operation**');
+    expect(byOption.loose).toContain('has document');
+  });
+
   it('renders nothing for a skipped option', async () => {
     const byOption = await renderConfigExamples({
       generate: () => 'type A = string;',
