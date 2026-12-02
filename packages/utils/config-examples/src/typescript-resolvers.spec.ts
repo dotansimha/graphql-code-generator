@@ -64,10 +64,10 @@ const examples: ConfigExample[] = [
       }
     `,
     variants: [
-      { customResolverFn: '../resolver-types.ts#UnauthenticatedResolver' },
+      { customResolverFn: './my-types#UnauthenticatedResolver' },
       {
-        customResolverFn: '../resolver-types.ts#UnauthenticatedResolver',
-        directiveResolverMappings: { authenticated: '../resolvers-types.ts#AuthenticatedResolver' },
+        customResolverFn: './my-types#UnauthenticatedResolver',
+        directiveResolverMappings: { authenticated: './my-types#AuthenticatedResolver' },
       },
     ],
   },

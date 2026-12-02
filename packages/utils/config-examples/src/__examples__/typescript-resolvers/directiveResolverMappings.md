@@ -13,11 +13,11 @@ type Query {
 
 <div class="code-tabs" data-code-tabs>
 <div class="code-tab">
-<p class="code-tab-label">{"customResolverFn":"../resolver-types.ts#UnauthenticatedResolver"} (default)</p>
+<p class="code-tab-label">{"customResolverFn":"./my-types#UnauthenticatedResolver"} (default)</p>
 
 ```ts
 import { GraphQLResolveInfo } from 'graphql'
-import { UnauthenticatedResolver as ResolverFn } from '../resolver-types.ts'
+import { UnauthenticatedResolver as ResolverFn } from './my-types'
 
 export { ResolverFn }
 
@@ -151,12 +151,14 @@ export type DirectiveResolvers<ContextType = any> = {
 
 </div>
 <div class="code-tab">
-<p class="code-tab-label">{"customResolverFn":"../resolver-types.ts#UnauthenticatedResolver","directiveResolverMappings":{"authenticated":"../resolvers-types.ts#AuthenticatedResolver"}}</p>
+<p class="code-tab-label">{"customResolverFn":"./my-types#UnauthenticatedResolver","directiveResolverMappings":{"authenticated":"./my-types#AuthenticatedResolver"}}</p>
 
 ```ts
 import { GraphQLResolveInfo } from 'graphql'
-import { UnauthenticatedResolver as ResolverFn } from '../resolver-types.ts'
-import { AuthenticatedResolver as ResolverFnAuthenticated } from '../resolvers-types.ts'
+import {
+  UnauthenticatedResolver as ResolverFn,
+  AuthenticatedResolver as ResolverFnAuthenticated
+} from './my-types'
 
 export { ResolverFnAuthenticated }
 
