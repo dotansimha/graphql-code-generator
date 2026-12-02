@@ -277,7 +277,8 @@ export type MyPluginConfig = {
 ```
 
 - `file`: file where the config interface/type is located (for a plugin published outside this
-  repository, use `./node_modules/@graphql-codegen/<package>/typings/index.d.ts`)
+  repository, the `.d.ts` under `./node_modules/@graphql-codegen/<package>/typings/` that declares
+  it, usually `config.d.ts`)
 - `identifier`: name of the config interface/type
 - `name`: name of your plugin package
 
