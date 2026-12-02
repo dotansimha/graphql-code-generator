@@ -260,24 +260,37 @@ export type MyPluginConfig = {
 }
 ````
 
-2. Open `website/src/lib/plugins-docs.ts` and add a record to the `pluginsConfigurations` variable
-   in that file, and point the file with the configuration annotation:
+2. Open `website/plugin-configs.json` and add a record to the `plugins` array (or `presets` for a
+   preset), and point the file with the configuration annotation. File paths are relative to the
+   `website` directory:
 
-```ts
-export const pluginsConfigurations: PluginConfig[] = [
-  {
-    file: '../packages/plugins/my-plugin/config.ts', // file where the config interface/type is located
-    identifier: 'MyPluginConfig', // name of the config interface/type
-    name: 'my-plugin' // name of your plugin package
-  }
-  // …
-]
+```json
+{
+  "plugins": [
+    {
+      "file": "../packages/plugins/my-plugin/config.ts",
+      "identifier": "MyPluginConfig",
+      "name": "my-plugin"
+    }
+  ]
+}
 ```
+
+- `file`: file where the config interface/type is located (for a plugin published outside this
+  repository, use `./node_modules/@graphql-codegen/<package>/typings/index.d.ts`)
+- `identifier`: name of the config interface/type
+- `name`: name of your plugin package
+
+3. Add an example for each documented option in `packages/utils/config-examples`. The CI's "Config
+   Docs Check" runs these examples and fails when they are missing or out of date. See the
+   [config options guide](https://github.com/dotansimha/graphql-code-generator/blob/master/agents/config-options.md)
+   for the full checklist.
 
 <Callout>
   Adding your plugin here will automatically include it in the generated `config.schema.json` that
-  provides VSCode auto-complete (try running `pnpm generate-json-config` to see it in action) and
-  will generate markdown documentation automatically based on your TypeScript types.
+  provides VSCode auto-complete (try running `pnpm --filter website generate-config-schema` to see
+  it in action) and will generate markdown documentation automatically based on your TypeScript
+  types.
 </Callout>
 
 ## 10. Feature your plugin on the Plugins Hub
@@ -292,27 +305,22 @@ Flow, Java, etc).
 
 </Callout>
 
-1. Create a `.mdx` to the proper folder of `website/src/pages/plugins/`, under the proper category.
+1. Create a `.mdx` page in the folder of your category under `website/content/plugins/`. The folder
+   decides the category and the URL of the page, and the `meta.json` in that folder lists the order
+   of its pages, so add your page there too.
 
    For example, the `@graphql-codegen/typescript-react-apollo` plugin has a page at
-   `website/src/pages/plugins/typescript/typescript-react-apollo.mdx`.
+   `website/content/plugins/typescript/typescript-react-apollo.mdx`.
 
-2. Add your plugin's package as a dependency of the `website/package.json` and run `pnpm install` at
+2. Add your plugin to `website/plugins.json` with its `title`, `npmPackage`, `icon` and `tags`. The
+   key must match the page file name.
+
+3. Add your plugin's package to `website/package.json`: as a `workspace:*` devDependency if it lives
+   in this repository, or as a dependency if it is published elsewhere. Then run `pnpm install` at
    the root of the repository.
 
-3. Update the `website/src/lib/plugins-docs.ts` file by adding your plugin to the
-   `pluginsConfigurations` array.
+4. Make sure your plugin is listed in `website/plugin-configs.json`, as described in the previous
+   section.
 
-You must provide the relative link to your plugin typing definition. You will find examples with the
-existing plugins.
-
-4. Each plugin belongs to a category (ex: `@graphql-codegen/typescript-react-apollo` belongs to the
-   `typescript` category). Make sure that your plugin is assigned to the proper category by updating
-   the `website/src/category-to-packages.mjs` file:
-
-Go ahead to `website` directory and run the website using `pnpm dev`.
-
-Your plugin page should be available in `http://localhost:3000/plugins/<category>/<plugin-name>`.
-
-Example for `@graphql-codegen/typescript-react-apollo`:
-`http://localhost:3000/plugins/typescript/typescript-react-apollo`
+Every pull request that changes `website/` gets a preview deployment, and your plugin page will be
+available there under `/plugins/<category>/<plugin-name>`.
