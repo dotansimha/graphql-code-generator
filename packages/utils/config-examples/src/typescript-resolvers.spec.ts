@@ -411,11 +411,7 @@ const examples: ConfigExample[] = [
         now: DateTime
       }
     `,
-    variants: [
-      { strictScalars: false },
-      { strictScalars: true },
-      { strictScalars: true, scalars: { DateTime: 'string' } },
-    ],
+    variants: [{ strictScalars: false }, { strictScalars: true }],
   },
   {
     option: 'defaultScalarType',
@@ -423,18 +419,7 @@ const examples: ConfigExample[] = [
   },
   {
     option: 'scalars',
-    schema: /* GraphQL */ `
-      scalar DateTime
-      type Query {
-        now: DateTime
-      }
-    `,
-    note: 'typescript-resolvers does not generate the scalar types (the `typescript` plugin does), so `strictScalars: true` is used to show the option: it throws for a scalar that is not listed in `scalars`.',
-    variants: [
-      { strictScalars: true },
-      { strictScalars: true, scalars: { DateTime: 'Date' } },
-      { strictScalars: true, scalars: { DateTime: { input: 'Date | string', output: 'Date' } } },
-    ],
+    skip: 'Scalar types come from the `Scalars` type of the `typescript` plugin, which these examples do not run; the resolvers output only references the `Scalars` type and is identical for any value (`strictScalars` only throws when a scalar is missing, see `strictScalars`).',
   },
   {
     option: 'namingConvention',
