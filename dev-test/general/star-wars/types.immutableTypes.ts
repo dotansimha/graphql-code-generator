@@ -43,46 +43,32 @@ export type ExcludeQueryAlphaQueryVariables = Exact<{
   episode?: Episode | null | undefined;
 }>;
 
-export type ExcludeQueryAlphaQuery = {
-  readonly hero: { readonly name: string } | { readonly name: string } | null;
-};
+export type ExcludeQueryAlphaQuery = { readonly hero: { readonly name: string } | null };
 
 export type ExcludeQueryBetaQueryVariables = Exact<{
   episode?: Episode | null | undefined;
 }>;
 
-export type ExcludeQueryBetaQuery = {
-  readonly hero: { readonly name: string } | { readonly name: string } | null;
-};
+export type ExcludeQueryBetaQuery = { readonly hero: { readonly name: string } | null };
 
 export type HeroAndFriendsNamesQueryVariables = Exact<{
   episode?: Episode | null | undefined;
 }>;
 
 export type HeroAndFriendsNamesQuery = {
-  readonly hero:
-    | {
-        readonly name: string;
-        readonly friends: ReadonlyArray<
-          { readonly name: string } | { readonly name: string } | null
-        > | null;
-      }
-    | {
-        readonly name: string;
-        readonly friends: ReadonlyArray<
-          { readonly name: string } | { readonly name: string } | null
-        > | null;
-      }
-    | null;
+  readonly hero: {
+    readonly name: string;
+    readonly friends: ReadonlyArray<{ readonly name: string } | null> | null;
+  } | null;
 };
 
 export type HeroAppearsInQueryVariables = Exact<{ [key: string]: never }>;
 
 export type HeroAppearsInQuery = {
-  readonly hero:
-    | { readonly name: string; readonly appearsIn: ReadonlyArray<Episode | null> }
-    | { readonly name: string; readonly appearsIn: ReadonlyArray<Episode | null> }
-    | null;
+  readonly hero: {
+    readonly name: string;
+    readonly appearsIn: ReadonlyArray<Episode | null>;
+  } | null;
 };
 
 export type HeroDetailsQueryVariables = Exact<{
@@ -120,9 +106,7 @@ export type HeroNameQueryVariables = Exact<{
   episode?: Episode | null | undefined;
 }>;
 
-export type HeroNameQuery = {
-  readonly hero: { readonly name: string } | { readonly name: string } | null;
-};
+export type HeroNameQuery = { readonly hero: { readonly name: string } | null };
 
 export type HeroNameConditionalInclusionQueryVariables = Exact<{
   episode?: Episode | null | undefined;
@@ -130,7 +114,7 @@ export type HeroNameConditionalInclusionQueryVariables = Exact<{
 }>;
 
 export type HeroNameConditionalInclusionQuery = {
-  readonly hero: { readonly name?: string } | { readonly name?: string } | null;
+  readonly hero: { readonly name?: string } | null;
 };
 
 export type HeroNameConditionalExclusionQueryVariables = Exact<{
@@ -139,7 +123,7 @@ export type HeroNameConditionalExclusionQueryVariables = Exact<{
 }>;
 
 export type HeroNameConditionalExclusionQuery = {
-  readonly hero: { readonly name?: string } | { readonly name?: string } | null;
+  readonly hero: { readonly name?: string } | null;
 };
 
 export type HeroParentTypeDependentFieldQueryVariables = Exact<{
@@ -147,24 +131,12 @@ export type HeroParentTypeDependentFieldQueryVariables = Exact<{
 }>;
 
 export type HeroParentTypeDependentFieldQuery = {
-  readonly hero:
-    | {
-        readonly name: string;
-        readonly friends: ReadonlyArray<
-          | { readonly name: string }
-          | { readonly height: number | null; readonly name: string }
-          | null
-        > | null;
-      }
-    | {
-        readonly name: string;
-        readonly friends: ReadonlyArray<
-          | { readonly name: string }
-          | { readonly height: number | null; readonly name: string }
-          | null
-        > | null;
-      }
-    | null;
+  readonly hero: {
+    readonly name: string;
+    readonly friends: ReadonlyArray<
+      { readonly name: string } | { readonly height: number | null; readonly name: string } | null
+    > | null;
+  } | null;
 };
 
 export type HeroTypeDependentAliasedFieldQueryVariables = Exact<{
@@ -172,7 +144,7 @@ export type HeroTypeDependentAliasedFieldQueryVariables = Exact<{
 }>;
 
 export type HeroTypeDependentAliasedFieldQuery = {
-  readonly hero: { readonly property: string | null } | { readonly property: string | null } | null;
+  readonly hero: { readonly property: string | null } | null;
 };
 
 export type HumanFieldsFragment = { readonly name: string; readonly mass: number | null };
@@ -186,6 +158,6 @@ export type HumanWithNullHeightQuery = {
 export type TwoHeroesQueryVariables = Exact<{ [key: string]: never }>;
 
 export type TwoHeroesQuery = {
-  readonly r2: { readonly name: string } | { readonly name: string } | null;
-  readonly luke: { readonly name: string } | { readonly name: string } | null;
+  readonly r2: { readonly name: string } | null;
+  readonly luke: { readonly name: string } | null;
 };

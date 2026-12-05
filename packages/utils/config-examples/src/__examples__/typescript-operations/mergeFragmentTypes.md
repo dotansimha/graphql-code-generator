@@ -48,7 +48,7 @@ export type Incremental<T> =
   | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never }
 export type SearchQueryVariables = Exact<{ [key: string]: never }>
 
-export type SearchQuery = { search: Array<{ id: string } | { id: string }> }
+export type SearchQuery = { search: Array<{ id: string }> }
 ```
 
 </div>

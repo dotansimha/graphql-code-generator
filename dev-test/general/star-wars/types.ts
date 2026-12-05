@@ -43,32 +43,26 @@ export type ExcludeQueryAlphaQueryVariables = Exact<{
   episode?: Episode | null | undefined;
 }>;
 
-export type ExcludeQueryAlphaQuery = { hero: { name: string } | { name: string } | null };
+export type ExcludeQueryAlphaQuery = { hero: { name: string } | null };
 
 export type ExcludeQueryBetaQueryVariables = Exact<{
   episode?: Episode | null | undefined;
 }>;
 
-export type ExcludeQueryBetaQuery = { hero: { name: string } | { name: string } | null };
+export type ExcludeQueryBetaQuery = { hero: { name: string } | null };
 
 export type HeroAndFriendsNamesQueryVariables = Exact<{
   episode?: Episode | null | undefined;
 }>;
 
 export type HeroAndFriendsNamesQuery = {
-  hero:
-    | { name: string; friends: Array<{ name: string } | { name: string } | null> | null }
-    | { name: string; friends: Array<{ name: string } | { name: string } | null> | null }
-    | null;
+  hero: { name: string; friends: Array<{ name: string } | null> | null } | null;
 };
 
 export type HeroAppearsInQueryVariables = Exact<{ [key: string]: never }>;
 
 export type HeroAppearsInQuery = {
-  hero:
-    | { name: string; appearsIn: Array<Episode | null> }
-    | { name: string; appearsIn: Array<Episode | null> }
-    | null;
+  hero: { name: string; appearsIn: Array<Episode | null> } | null;
 };
 
 export type HeroDetailsQueryVariables = Exact<{
@@ -103,50 +97,38 @@ export type HeroNameQueryVariables = Exact<{
   episode?: Episode | null | undefined;
 }>;
 
-export type HeroNameQuery = { hero: { name: string } | { name: string } | null };
+export type HeroNameQuery = { hero: { name: string } | null };
 
 export type HeroNameConditionalInclusionQueryVariables = Exact<{
   episode?: Episode | null | undefined;
   includeName: boolean;
 }>;
 
-export type HeroNameConditionalInclusionQuery = {
-  hero: { name?: string } | { name?: string } | null;
-};
+export type HeroNameConditionalInclusionQuery = { hero: { name?: string } | null };
 
 export type HeroNameConditionalExclusionQueryVariables = Exact<{
   episode?: Episode | null | undefined;
   skipName: boolean;
 }>;
 
-export type HeroNameConditionalExclusionQuery = {
-  hero: { name?: string } | { name?: string } | null;
-};
+export type HeroNameConditionalExclusionQuery = { hero: { name?: string } | null };
 
 export type HeroParentTypeDependentFieldQueryVariables = Exact<{
   episode?: Episode | null | undefined;
 }>;
 
 export type HeroParentTypeDependentFieldQuery = {
-  hero:
-    | {
-        name: string;
-        friends: Array<{ name: string } | { height: number | null; name: string } | null> | null;
-      }
-    | {
-        name: string;
-        friends: Array<{ name: string } | { height: number | null; name: string } | null> | null;
-      }
-    | null;
+  hero: {
+    name: string;
+    friends: Array<{ name: string } | { height: number | null; name: string } | null> | null;
+  } | null;
 };
 
 export type HeroTypeDependentAliasedFieldQueryVariables = Exact<{
   episode?: Episode | null | undefined;
 }>;
 
-export type HeroTypeDependentAliasedFieldQuery = {
-  hero: { property: string | null } | { property: string | null } | null;
-};
+export type HeroTypeDependentAliasedFieldQuery = { hero: { property: string | null } | null };
 
 export type HumanFieldsFragment = { name: string; mass: number | null };
 
@@ -156,7 +138,4 @@ export type HumanWithNullHeightQuery = { human: { name: string; mass: number | n
 
 export type TwoHeroesQueryVariables = Exact<{ [key: string]: never }>;
 
-export type TwoHeroesQuery = {
-  r2: { name: string } | { name: string } | null;
-  luke: { name: string } | { name: string } | null;
-};
+export type TwoHeroesQuery = { r2: { name: string } | null; luke: { name: string } | null };

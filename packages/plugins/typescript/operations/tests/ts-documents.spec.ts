@@ -505,15 +505,9 @@ describe('TypeScript Operations Plugin', () => {
         export type NotificationsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-        export type NotificationsQuery = { notifications: Array<
-            | { id: string }
-            | { id: string }
-          > };
+        export type NotificationsQuery = { notifications: Array<{ id: string }> };
 
-        export type MyFragment = { notifications: Array<
-            | { id: string }
-            | { id: string }
-          > };
+        export type MyFragment = { notifications: Array<{ id: string }> };
         "
       `);
     });
@@ -643,15 +637,9 @@ describe('TypeScript Operations Plugin', () => {
       export type NotificationsVariables = Exact<{ [key: string]: never; }>;
 
 
-      export type Notifications = { notifications: Array<
-          | { id: string }
-          | { id: string }
-        > };
+      export type Notifications = { notifications: Array<{ id: string }> };
 
-      export type My = { notifications: Array<
-          | { id: string }
-          | { id: string }
-        > };
+      export type My = { notifications: Array<{ id: string }> };
       "
     `);
   });
@@ -4933,10 +4921,7 @@ function test(q: GetEntityBrandDataQuery): void {
         export type TestQueryQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-        export type TestQueryQuery = { fooBar: Array<
-            | { id: string }
-            | { id: string }
-          > };
+        export type TestQueryQuery = { fooBar: Array<{ id: string }> };
 
         type FooBarFragment_Foo_Fragment = { id: string };
 
@@ -5065,10 +5050,7 @@ function test(q: GetEntityBrandDataQuery): void {
       expect(content).toMatchInlineSnapshot(`
         "/** Internal type. DO NOT USE DIRECTLY. */
         export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
-        export type DashboardVersionFragmentFragment = { tiles:
-            | { tileId: string, md: { viz: string, columnInfo: string } }
-            | { tileId: string, md: { viz: string, columnInfo: string } }
-           };
+        export type DashboardVersionFragmentFragment = { tiles: { tileId: string, md: { viz: string, columnInfo: string } } };
         "
       `);
     });
@@ -5130,10 +5112,7 @@ function test(q: GetEntityBrandDataQuery): void {
       expect(content).toMatchInlineSnapshot(`
         "/** Internal type. DO NOT USE DIRECTLY. */
         export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
-        export type DashboardVersionFragmentFragment = { tiles:
-            | { tileId: string, md: { viz: string, columnInfo: string } }
-            | { tileId: string, md: { viz: string, columnInfo: string } }
-           };
+        export type DashboardVersionFragmentFragment = { tiles: { tileId: string, md: { viz: string, columnInfo: string } } };
         "
       `);
     });
@@ -5203,7 +5182,6 @@ function test(q: GetEntityBrandDataQuery): void {
 
 
         export type KittyQuery = { animals: Array<
-            | { id: string }
             | { id: string }
             | Record<PropertyKey, never>
           > };
@@ -6157,10 +6135,7 @@ function test(q: GetEntityBrandDataQuery): void {
       export type Unnamed_1_QueryVariables = Exact<{ [key: string]: never; }>;
 
 
-      export type Unnamed_1_Query = { notifications: Array<
-          | { id: string }
-          | { id: string }
-        > };
+      export type Unnamed_1_Query = { notifications: Array<{ id: string }> };
       "
     `);
   });

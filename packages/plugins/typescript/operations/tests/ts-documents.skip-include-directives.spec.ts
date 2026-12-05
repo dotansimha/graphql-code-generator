@@ -1654,7 +1654,6 @@ describe('TypeScript Operations Plugin - @include and @skip on __typename and in
 
       export type NodeQuery = { node:
           | { id?: string }
-          | { id?: string }
           | Record<PropertyKey, never>
          | null };
       "
@@ -1685,7 +1684,6 @@ describe('TypeScript Operations Plugin - @include and @skip on __typename and in
 
 
       export type SearchQuery = { search:
-          | { id?: string }
           | { id?: string }
           | Record<PropertyKey, never>
          | null };
