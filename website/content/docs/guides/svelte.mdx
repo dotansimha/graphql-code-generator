@@ -91,12 +91,17 @@ const config: CodegenConfig = {
   documents: './src/**/*.gql',
   generates: {
     './graphql/generated.ts': {
-      plugins: ['typescript-operations', 'graphql-codegen-svelte-apollo']
+      plugins: ['typescript-operations', 'graphql-codegen-svelte-apollo'],
+      config: {
+        clientPath: 'src/lib/apollo-client.ts'
+      }
     }
   }
 }
 export default config
 ```
+
+`clientPath` is required by `graphql-codegen-svelte-apollo`. Set it to the module that default-exports your configured Apollo client; the example above uses `src/lib/apollo-client.ts`.
 
 <Callout>
 **`schema` and `documents` values**
