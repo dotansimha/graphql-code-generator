@@ -285,6 +285,7 @@ export class TypeScriptDocumentsVisitor extends BaseDocumentsVisitor<
       enumValues: this.config.enumValues,
       futureProofEnums: this.config.futureProofEnums,
       ignoreEnumValuesFromSchema: this.config.ignoreEnumValuesFromSchema,
+      useTypeImports: this.config.useTypeImports,
       outputType: this.config.enumType,
       naming: {
         convert: this.config.convert,
