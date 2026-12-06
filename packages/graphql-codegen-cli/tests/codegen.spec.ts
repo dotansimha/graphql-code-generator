@@ -1659,7 +1659,7 @@ describe('Codegen Executor', () => {
   it('Should accept documents matched by a glob inside a directory with = in its name', async () => {
     const { result } = await executeCodegen({
       schema: SIMPLE_TEST_SCHEMA,
-      documents: './tests/test-documents-with-equal-sign/**/*.ts',
+      documents: './tests/test-documents/routes/**/*.ts',
       generates: {
         'out1.ts': { plugins: [{ 'typescript-operations': {} }] },
       },
