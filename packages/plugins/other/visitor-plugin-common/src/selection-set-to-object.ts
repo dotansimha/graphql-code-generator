@@ -1243,10 +1243,12 @@ export class SelectionSetToObject<
       ),
       this.getEmptyObjectTypeString(mustAddEmptyObject),
     ].filter(Boolean);
+    // Possible types with identical selections produce identical members; keep each once.
+    const uniqueTypeParts = [...new Set(typeParts)];
 
-    const content = formatUnion(typeParts);
+    const content = formatUnion(uniqueTypeParts);
 
-    if (typeParts.length > 1 && this._config.extractAllFieldsToTypes) {
+    if (uniqueTypeParts.length > 1 && this._config.extractAllFieldsToTypes) {
       return {
         mergedTypeString: fieldName,
         dependentTypes: [
@@ -1260,7 +1262,7 @@ export class SelectionSetToObject<
     return {
       mergedTypeString: content,
       dependentTypes: [...subDependentTypes, ...dependentTypes.flat(1)],
-      isUnionType: typeParts.length > 1,
+      isUnionType: uniqueTypeParts.length > 1,
     };
   }
 
