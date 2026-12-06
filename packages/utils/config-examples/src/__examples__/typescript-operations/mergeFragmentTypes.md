@@ -23,6 +23,7 @@ type Post {
 ```graphql
 query Search {
   search {
+    __typename
     ... on User {
       id
     }
@@ -48,7 +49,9 @@ export type Incremental<T> =
   | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never }
 export type SearchQueryVariables = Exact<{ [key: string]: never }>
 
-export type SearchQuery = { search: Array<{ id: string }> }
+export type SearchQuery = {
+  search: Array<{ __typename: 'User'; id: string } | { __typename: 'Post'; id: string }>
+}
 ```
 
 </div>
@@ -64,7 +67,7 @@ export type Incremental<T> =
   | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never }
 export type SearchQueryVariables = Exact<{ [key: string]: never }>
 
-export type SearchQuery = { search: Array<{ id: string }> }
+export type SearchQuery = { search: Array<{ id: string } & { __typename: 'User' | 'Post' }> }
 ```
 
 </div>

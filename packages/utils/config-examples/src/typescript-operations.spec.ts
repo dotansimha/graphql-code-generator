@@ -477,6 +477,7 @@ const examples: ConfigExample[] = [
     operation: /* GraphQL */ `
       query Search {
         search {
+          __typename
           ... on User {
             id
           }
