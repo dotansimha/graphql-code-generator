@@ -798,6 +798,26 @@ describe('TypeScript', () => {
       expect(output).toContain('0');
     });
 
+    it('#6773 - re-exports enum from enumValues source file as type when useTypeImports is set', async () => {
+      const testSchema = buildSchema(/* GraphQL */ `
+        enum MyEnum {
+          A
+          B
+        }
+      `);
+
+      const result = (await plugin(
+        testSchema,
+        [],
+        { useTypeImports: true, enumValues: { MyEnum: './my-file#MyEnum' } },
+        { outputFile: '' },
+      )) as Types.ComplexPluginOutput;
+
+      expect(result.prepend).toContain("import type { MyEnum } from './my-file';");
+      expect(result.content).toContain('export type { MyEnum };');
+      expect(result.content).not.toContain('export { MyEnum };');
+    });
+
     it('#6532 - numeric enum values with namingConvention', async () => {
       const testSchema = buildSchema(/* GraphQL */ `
         type Query {
