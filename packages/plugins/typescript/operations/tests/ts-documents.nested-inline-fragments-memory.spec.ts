@@ -4,7 +4,6 @@ import { buildSchema, parse } from 'graphql';
 import { plugin } from '../src/index.js';
 
 const NESTING_DEPTH = 3;
-const MAX_CONTENT_LENGTH = 1_000_000;
 
 // Wraps the innermost selection in `NESTING_DEPTH` levels of `innerBlocks { innerBlocks { ... on WpCoreColumnsBlock { ... } } }`
 const buildNestedSelection = (depth: number): string => {
@@ -38,7 +37,22 @@ describe('TypeScript Operations Plugin - deeply nested inline fragments (issue #
       { outputFile: '' },
     );
 
-    expect(content).toBeTruthy();
-    expect(content.length).toBeLessThan(MAX_CONTENT_LENGTH);
+    expect(content).toMatchInlineSnapshot(`
+      "/** Internal type. DO NOT USE DIRECTLY. */
+      export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
+      export type WpColumnsFragment = { innerBlocks: Array<{ innerBlocks: Array<
+            | { innerBlocks: Array<{ innerBlocks: Array<
+                  | { innerBlocks: Array<{ innerBlocks: Array<
+                        | { __typename: 'WpCoreImageBlock' }
+                        | Record<PropertyKey, never>
+                      > | null }> | null }
+                  | Record<PropertyKey, never>
+                > | null }> | null }
+            | Record<PropertyKey, never>
+          > | null }> | null };
+
+      export type WpCoreImageBlockForGalleryFragmentFragment = { __typename: 'WpCoreImageBlock' };
+      "
+    `);
   }, 60_000);
 });
