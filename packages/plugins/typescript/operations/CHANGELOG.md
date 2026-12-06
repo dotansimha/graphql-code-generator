@@ -1,5 +1,20 @@
 # @graphql-codegen/typescript-operations
 
+## 7.0.4
+
+### Patch Changes
+
+- [#11140](https://github.com/dotansimha/graphql-code-generator/pull/11140)
+  [`e04058d`](https://github.com/dotansimha/graphql-code-generator/commit/e04058d8d3ceb39f59bff1a6b5265986e004d126)
+  Thanks [@eddeee888](https://github.com/eddeee888)! - Deduplicate identical union members in
+  generated selection types. This stops output from growing exponentially with nested
+  interface/union selections in the default mode
+  ([#9010](https://github.com/dotansimha/graphql-code-generator/issues/9010)).
+
+- Updated dependencies
+  [[`e04058d`](https://github.com/dotansimha/graphql-code-generator/commit/e04058d8d3ceb39f59bff1a6b5265986e004d126)]:
+  - @graphql-codegen/visitor-plugin-common@8.0.4
+
 ## 7.0.3
 
 ### Patch Changes
