@@ -1655,4 +1655,17 @@ describe('Codegen Executor', () => {
       expect(result[0].content).toContain('type MyType');
     });
   });
+
+  it('Should accept documents matched by a glob inside a directory with = in its name', async () => {
+    const { result } = await executeCodegen({
+      schema: SIMPLE_TEST_SCHEMA,
+      documents: './tests/test-documents/routes/**/*.ts',
+      generates: {
+        'out1.ts': { plugins: [{ 'typescript-operations': {} }] },
+      },
+    });
+
+    expect(result[0].filename).toEqual('out1.ts');
+    expect(result[0].content).toContain('MyQuery');
+  });
 });
