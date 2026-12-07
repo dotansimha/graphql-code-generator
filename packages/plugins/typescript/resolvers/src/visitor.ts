@@ -82,6 +82,16 @@ export class TypeScriptResolversVisitor extends BaseResolversVisitor<
     return `ParentType extends ${parentType} = ${parentType}`;
   }
 
+  protected applyFieldWrapper(str: string): string {
+    if (!this.config.wrapFieldDefinitions) {
+      return str;
+    }
+    const namespacedImportPrefix = this.config.namespacedImportName
+      ? this.config.namespacedImportName + '.'
+      : '';
+    return `${namespacedImportPrefix}FieldWrapper<${str}>`;
+  }
+
   protected formatRootResolver(
     schemaTypeName: string,
     resolverType: string,
