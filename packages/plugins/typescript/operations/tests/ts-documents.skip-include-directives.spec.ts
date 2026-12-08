@@ -197,6 +197,65 @@ describe('TypeScript Operations Plugin - @include directives', () => {
     `);
   });
 
+  it.each(['combine', 'inline', 'mask'] as const)(
+    'fragment spread inside a conditional inline fragment is not dropped (inlineFragmentTypes: %s)',
+    async inlineFragmentTypes => {
+      const schema = buildSchema(/* GraphQL */ `
+        type Query {
+          user: User
+        }
+
+        type User {
+          id: ID!
+          name: String!
+          email: String!
+        }
+      `);
+
+      const fragments = /* GraphQL */ `
+        fragment UserMin on User {
+          id
+        }
+        fragment UserFull on User {
+          name
+          email
+        }
+      `;
+
+      const generate = async (query: string) => {
+        const { content } = await plugin(
+          schema,
+          [{ location: '', document: parse(fragments + query) }],
+          { inlineFragmentTypes },
+          { outputFile: '' },
+        );
+        return content.slice(content.indexOf('export type GetUserQuery ='));
+      };
+
+      const wrapped = await generate(/* GraphQL */ `
+        query GetUser($full: Boolean!) {
+          user {
+            ...UserMin
+            ... @include(if: $full) {
+              ...UserFull
+            }
+          }
+        }
+      `);
+      const onSpread = await generate(/* GraphQL */ `
+        query GetUser($full: Boolean!) {
+          user {
+            ...UserMin
+            ...UserFull @include(if: $full)
+          }
+        }
+      `);
+
+      expect(wrapped).toMatch(/email|UserFullFragment/);
+      expect(wrapped).toBe(onSpread);
+    },
+  );
+
   it('fields with @include should pre resolve into optional', async () => {
     const schema = buildSchema(/* GraphQL */ `
       type Query {

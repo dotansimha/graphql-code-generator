@@ -167,9 +167,11 @@ export class SelectionSetToObject<
     const enrichFieldWithDirectives = ({
       node,
       fields,
+      spreads,
     }: {
       node: InlineFragmentNode;
       fields: EnrichedFieldNode[];
+      spreads: FragmentSpreadNode[];
     }) => {
       const directives = (node.directives as DirectiveNode[]) || undefined;
       return {
@@ -179,6 +181,12 @@ export class SelectionSetToObject<
           // conditional fragment spread; keep those in addition to the
           // directives on this inline fragment, instead of overwriting them.
           fragmentDirectives: [...(field.fragmentDirectives || []), ...(directives || [])],
+        })),
+        // Fragment spreads inside the inline fragment inherit its directives too,
+        // otherwise `... @include(if: $x) { ...Fragment }` drops `Fragment` entirely.
+        spreadsWithFragmentDirectives: spreads.map(spread => ({
+          ...spread,
+          directives: [...(spread.directives || []), ...(directives || [])],
         })),
         directives,
       };
@@ -193,11 +201,9 @@ export class SelectionSetToObject<
           ? this._schema.getType(node.typeCondition.name.value)
           : parentType;
         const { fields, inlines, spreads } = separateSelectionSet(node.selectionSet.selections);
-        const { fieldsWithFragmentDirectives, directives } = enrichFieldWithDirectives({
-          node,
-          fields,
-        });
-        const spreadsUsage = this.buildFragmentSpreadsUsage(spreads);
+        const { fieldsWithFragmentDirectives, spreadsWithFragmentDirectives, directives } =
+          enrichFieldWithDirectives({ node, fields, spreads });
+        const spreadsUsage = this.buildFragmentSpreadsUsage(spreadsWithFragmentDirectives);
 
         if (isObjectType(typeOnSchema)) {
           this._appendToTypeMap(types, typeOnSchema.name, fieldsWithFragmentDirectives);
@@ -221,8 +227,9 @@ export class SelectionSetToObject<
           ? this._schema.getType(node.typeCondition.name.value)
           : parentType;
         const { fields, inlines, spreads } = separateSelectionSet(node.selectionSet.selections);
-        const { fieldsWithFragmentDirectives } = enrichFieldWithDirectives({ node, fields });
-        const spreadsUsage = this.buildFragmentSpreadsUsage(spreads);
+        const { fieldsWithFragmentDirectives, spreadsWithFragmentDirectives } =
+          enrichFieldWithDirectives({ node, fields, spreads });
+        const spreadsUsage = this.buildFragmentSpreadsUsage(spreadsWithFragmentDirectives);
 
         if (
           isObjectType(schemaType) &&
@@ -266,8 +273,9 @@ export class SelectionSetToObject<
           ? this._schema.getType(node.typeCondition.name.value)
           : parentType;
         const { fields, inlines, spreads } = separateSelectionSet(node.selectionSet.selections);
-        const { fieldsWithFragmentDirectives } = enrichFieldWithDirectives({ node, fields });
-        const spreadsUsage = this.buildFragmentSpreadsUsage(spreads);
+        const { fieldsWithFragmentDirectives, spreadsWithFragmentDirectives } =
+          enrichFieldWithDirectives({ node, fields, spreads });
+        const spreadsUsage = this.buildFragmentSpreadsUsage(spreadsWithFragmentDirectives);
 
         if (
           isObjectType(schemaType) &&
