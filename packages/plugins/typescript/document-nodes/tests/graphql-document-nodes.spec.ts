@@ -365,4 +365,39 @@ describe('graphql-codegen typescript-graphql-document-nodes', () => {
     `);
     validateTs(mergeOutputs([result]));
   });
+
+  it('Should tag documents with the local name of an aliased gqlImport (#5460)', async () => {
+    const result = plugin(
+      schema,
+      [
+        {
+          location: 'some/file/my-query.graphql',
+          document: parse(/* GraphQL */ `
+            query MyQuery {
+              field
+            }
+          `),
+        },
+      ],
+      { gqlImport: 'gatsby#graphql' },
+      { outputFile: '' },
+    ) as Types.ComplexPluginOutput;
+
+    // Every identifier used as a template tag must be the local name of an import.
+    const importedNames = (result.prepend ?? []).flatMap(line => {
+      const specifiers = line.match(/^import \{([^}]+)\} from/)?.[1] ?? '';
+      return specifiers.split(',').map(s =>
+        s
+          .trim()
+          .split(/\s+as\s+/)
+          .pop(),
+      );
+    });
+    const tagNames = [...result.content.matchAll(/=\s*([A-Za-z_$][\w$.]*)`/g)].map(m => m[1]);
+
+    expect(tagNames.length).toBeGreaterThan(0);
+    for (const tagName of tagNames) {
+      expect(importedNames).toContain(tagName);
+    }
+  });
 });
