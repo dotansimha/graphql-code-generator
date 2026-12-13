@@ -214,6 +214,8 @@ export async function codegen(options: Types.GenerateOptions): Promise<string> {
         `Plugin ${name}`,
       );
 
+      options.onPluginOutput?.({ pluginName: name, output: result });
+
       if (typeof result === 'string') {
         return result || '';
       }
@@ -240,13 +242,18 @@ export async function codegen(options: Types.GenerateOptions): Promise<string> {
     }),
   );
 
-  return [
-    ...sortPrependValues(Array.from(prepend.values())),
-    ...output,
-    ...Array.from(append.values()),
-  ]
-    .filter(Boolean)
-    .join('\n');
+  const sortedPrepend = sortPrependValues(Array.from(prepend.values()));
+  const appendValues = Array.from(append.values());
+
+  options.onOutputFileParts?.({
+    parts: {
+      prepend: sortedPrepend,
+      content: output.filter(Boolean).join('\n'),
+      append: appendValues,
+    },
+  });
+
+  return [...sortedPrepend, ...output, ...appendValues].filter(Boolean).join('\n');
 }
 
 function resolveCompareValue(a: string) {

@@ -42,7 +42,38 @@ export namespace Types {
      * to decide whether the write can be skipped. See {@link Types.ContentComparison}.
      */
     contentComparison?: Types.ContentComparison;
+    /**
+     * @description Called with each plugin's raw output, right after the plugin runs.
+     * `output` is what the plugin returned, so a `meta` on a {@link Types.ComplexPluginOutput} is visible.
+     */
+    onPluginOutput?: (params: { pluginName: string; output: Types.PluginOutput }) => void;
+    /**
+     * @description Called once all plugins ran, with the parts the returned content is joined from.
+     */
+    onOutputFileParts?: (params: { parts: Types.OutputFileParts }) => void;
   }
+
+  /**
+   * @description The parts of one generated file:
+   * - `prepend`: the plugins' `prepend` lines, deduped and sorted
+   * - `content`: the plugins' non-empty content in listed order, joined with `\n`
+   * - `append`: the plugins' `append` lines, deduped
+   */
+  export type OutputFileParts = {
+    prepend: string[];
+    content: string;
+    append: string[];
+  };
+
+  /**
+   * @description What one stage of a `generates` entry hands to the next:
+   * - `files`: the parts of each generated file, keyed by filename
+   * - `meta`: the `meta` the plugins returned, kept separate from `files`
+   */
+  export type StageOutput = {
+    files: { [filename: string]: Types.OutputFileParts };
+    meta: { [key: string]: unknown };
+  };
 
   export type FileOutput = {
     filename: string;
