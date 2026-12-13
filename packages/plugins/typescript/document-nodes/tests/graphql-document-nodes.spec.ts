@@ -386,14 +386,16 @@ describe('graphql-codegen typescript-graphql-document-nodes', () => {
     // Every identifier used as a template tag must be the local name of an import.
     const importedNames = (result.prepend ?? []).flatMap(line => {
       const specifiers = line.match(/^import \{([^}]+)\} from/)?.[1] ?? '';
-      return specifiers.split(',').map(s =>
-        s
+      return specifiers.split(',').map(specifier =>
+        specifier
           .trim()
           .split(/\s+as\s+/)
           .pop(),
       );
     });
-    const tagNames = [...result.content.matchAll(/=\s*([A-Za-z_$][\w$.]*)`/g)].map(m => m[1]);
+    const tagNames = [...result.content.matchAll(/=\s*([A-Za-z_$][\w$.]*)`/g)].map(
+      match => match[1],
+    );
 
     expect(tagNames.length).toBeGreaterThan(0);
     for (const tagName of tagNames) {

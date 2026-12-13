@@ -507,8 +507,10 @@ export class ClientSideBaseVisitor<
     }
 
     const gqlImport = this._parseImport(this.config.gqlImport || 'graphql-tag');
+    // getImports() imports the tag from a module under the local name `gql`, e.g. `import { graphql as gql } from 'gatsby'`
+    const tagName = gqlImport.moduleName ? 'gql' : gqlImport.propName || 'gql';
 
-    return (gqlImport.propName || 'gql') + '`' + doc + '`';
+    return tagName + '`' + doc + '`';
   }
 
   protected _getGraphQLCodegenMetadata(
