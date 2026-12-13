@@ -276,7 +276,7 @@ function resolveCompareValue(a: string) {
 }
 
 export function sortPrependValues(values: string[]): string[] {
-  return [...values].sort((first: string, second: string) => {
+  return [...values].sort((first, second) => {
     const aV = resolveCompareValue(first);
     const bV = resolveCompareValue(second);
 

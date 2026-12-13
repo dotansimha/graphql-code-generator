@@ -10,7 +10,7 @@ describe('sortPrependValues', () => {
   });
 
   it('Should not reorder the input array', () => {
-    const strings: string[] = [`import `, '/* comment */'];
+    const strings = [`import `, '/* comment */'];
 
     sortPrependValues(strings);
 
