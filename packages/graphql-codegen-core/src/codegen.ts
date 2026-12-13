@@ -247,9 +247,9 @@ export async function codegen(options: Types.GenerateOptions): Promise<string> {
 
   options.onOutputFileParts?.({
     parts: {
-      prepend: sortedPrepend,
+      prepend: [...sortedPrepend],
       content: output.filter(Boolean).join('\n'),
-      append: appendValues,
+      append: [...appendValues],
     },
   });
 
