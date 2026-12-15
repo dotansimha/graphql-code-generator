@@ -1,5 +1,18 @@
 # @graphql-codegen/typescript
 
+## 7.0.2
+
+### Patch Changes
+
+- [#11145](https://github.com/dotansimha/graphql-code-generator/pull/11145)
+  [`c4a2140`](https://github.com/dotansimha/graphql-code-generator/commit/c4a214041d0b7528b18ac2cba93f412492b83b56)
+  Thanks [@eddeee888](https://github.com/eddeee888)! - Re-export enums mapped via `enumValues` to a
+  file with `export type` when `useTypeImports` is enabled, fixing TS1205 under `isolatedModules`
+
+- Updated dependencies
+  [[`c4a2140`](https://github.com/dotansimha/graphql-code-generator/commit/c4a214041d0b7528b18ac2cba93f412492b83b56)]:
+  - @graphql-codegen/visitor-plugin-common@8.0.5
+
 ## 7.0.1
 
 ### Patch Changes
