@@ -22,6 +22,7 @@ export interface ConvertSchemaEnumToDeclarationBlockString {
   enumValues: ParsedEnumValuesMap;
   futureProofEnums: boolean;
   ignoreEnumValuesFromSchema: boolean;
+  useTypeImports?: boolean;
   naming: {
     convert: ConvertFn;
     options: {
@@ -49,12 +50,14 @@ export const convertSchemaEnumToDeclarationBlockString = ({
   enumValues,
   futureProofEnums,
   ignoreEnumValuesFromSchema,
+  useTypeImports = false,
   outputType,
   declarationBlockConfig,
   naming,
 }: ConvertSchemaEnumToDeclarationBlockString): string => {
   if (enumValues[enumName]?.sourceFile) {
-    return `export { ${enumValues[enumName].typeIdentifierConverted} };\n`;
+    const exportKeyword = useTypeImports ? 'export type' : 'export';
+    return `${exportKeyword} { ${enumValues[enumName].typeIdentifierConverted} };\n`;
   }
 
   const getValueFromConfig = (enumValue: string | number) => {
@@ -172,6 +175,7 @@ export const convertSchemaEnumToDeclarationBlockString = ({
       enumValues,
       futureProofEnums,
       ignoreEnumValuesFromSchema,
+      useTypeImports,
       outputType: 'native',
       declarationBlockConfig,
       naming,

@@ -1640,6 +1640,40 @@ describe('TypeScript Operations Plugin - Enum enumValues', () => {
     validateTs(result, undefined, undefined, undefined, undefined, true);
   });
 
+  it('#6773 - re-exports `enumValues` (as file import) as type when useTypeImports is set', async () => {
+    const schema = buildSchema(/* GraphQL */ `
+      type Query {
+        search(type: TargetType): [String!]!
+      }
+
+      enum TargetType {
+        A
+        B
+      }
+    `);
+    const document = parse(/* GraphQL */ `
+      query search($type: TargetType) {
+        search(type: $type)
+      }
+    `);
+
+    const result = mergeOutputs([
+      await plugin(
+        schema,
+        [{ document }],
+        {
+          useTypeImports: true,
+          enumValues: { TargetType: './enums#TargetType' },
+        },
+        { outputFile: '' },
+      ),
+    ]);
+
+    expect(result).toContain("import type { TargetType } from './enums';");
+    expect(result).toContain('export type { TargetType };');
+    expect(result).not.toContain('export { TargetType };');
+  });
+
   it('does not import or export `enumValues` (as file import) if enum is not used', async () => {
     const schema = buildSchema(/* GraphQL */ `
       type Query {
