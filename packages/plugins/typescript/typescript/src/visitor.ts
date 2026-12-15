@@ -375,6 +375,7 @@ export class TsVisitor<
       enumValues: this.config.enumValues,
       futureProofEnums: this.config.futureProofEnums,
       ignoreEnumValuesFromSchema: this.config.ignoreEnumValuesFromSchema,
+      useTypeImports: this.config.useTypeImports,
       outputType,
       naming: {
         convert: this.config.convert,
