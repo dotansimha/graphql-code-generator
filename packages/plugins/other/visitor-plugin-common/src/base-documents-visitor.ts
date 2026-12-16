@@ -456,10 +456,7 @@ export class BaseDocumentsVisitor<
     const name = node.name?.value;
 
     if (name) {
-      return this.convertName(name, {
-        useTypesPrefix: false,
-        useTypesSuffix: false,
-      });
+      return name;
     }
 
     return this.convertName(String(this._unnamedCounter++), {
