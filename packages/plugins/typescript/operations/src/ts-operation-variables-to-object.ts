@@ -57,7 +57,19 @@ export class TypeScriptOperationVariablesToObject extends OperationVariablesToOb
   }
 
   protected clearOptional(str: string): string {
-    const maybeSuffix = this._config.inputMaybeValue.replace('T', ''); // e.g. turns `T | null | undefined` to ` | null | undefined`
+    const pattern = this._config.inputMaybeValue;
+    const patternParts = pattern.split(/\bT\b/);
+    if (patternParts.length > 2) {
+      // `printTypeScriptMaybeType` put `(type)` in place of every `T`.
+      // Every copy of `type` has the same length, so that gives back `type`.
+      const typeLength =
+        (str.length - patternParts.join('').length) / (patternParts.length - 1) - 2;
+      const start = patternParts[0].length + 1;
+      const type = str.slice(start, start + typeLength);
+      return printTypeScriptMaybeType({ type, pattern }) === str ? type : str;
+    }
+
+    const maybeSuffix = pattern.replace('T', ''); // e.g. turns `T | null | undefined` to ` | null | undefined`
 
     if (str.endsWith(maybeSuffix)) {
       return (str = str.substring(0, str.length - maybeSuffix.length));
@@ -94,7 +106,8 @@ export class TypeScriptOperationVariablesToObject extends OperationVariablesToOb
     }
     if (typeNode.kind === Kind.LIST_TYPE) {
       const innerType = this.wrapAstTypeWithModifiers(baseType, typeNode.type, applyCoercion);
-      const listInputCoercionExtension = applyCoercion ? ` | ${innerType}` : '';
+      // A single item is coerced into a list, but `null` is not, so the item's own nullability is left out
+      const listInputCoercionExtension = applyCoercion ? ` | ${this.clearOptional(innerType)}` : '';
 
       return this.wrapMaybe(
         `${this._config.immutableTypes ? 'ReadonlyArray' : 'Array'}<${innerType}>${listInputCoercionExtension}`,

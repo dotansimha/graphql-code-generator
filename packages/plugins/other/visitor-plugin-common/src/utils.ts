@@ -780,6 +780,8 @@ const getDeprecationReason = (directive: DirectiveNode): string | void => {
  *
  * Note: we currently have two types of handling nullable: `Maybe<T>` or `T | null | undefined`
  * This function only handles the latter case at the moment, but could be extended if needed.
+ * A pattern that uses `T` more than once, e.g. `T extends PromiseLike<infer U> ? Promise<U | null> : T | null`,
+ * gets `(type)` in place of every `T`.
  *
  * @param {Object} params
  * @param {string} params.type - The TypeScript type e.g. `any`, `unknown`, `string`, `Something`
@@ -795,6 +797,13 @@ export const printTypeScriptMaybeType = ({
 }): string => {
   if (type === 'any' || type === 'unknown') {
     return type;
+  }
+
+  const patternParts = pattern.split(/\bT\b/);
+  if (patternParts.length > 2) {
+    // The parentheses keep `type` together next to an operator, e.g. `T[]`, and keep `extends` on the same
+    // line as the end of a multi-line `type`. TypeScript doesn't read `extends` on a new line as a conditional type.
+    return patternParts.join(`(${type})`);
   }
 
   const nullableSuffix = pattern.replace('T', '');
