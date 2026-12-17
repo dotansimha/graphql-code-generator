@@ -119,3 +119,15 @@ describe('Array `generates` value', () => {
     ).rejects.toThrow(`The element at index 1 of the "generates" entry "out.ts" sets "${key}".`);
   });
 });
+
+describe('`generates` entry `schema`', () => {
+  it('Should throw when an entry sets an empty `schema` array and there is no root `schema`', async () => {
+    await expect(
+      executeCodegen({
+        generates: {
+          'out.ts': { schema: [], plugins: ['typescript'] },
+        },
+      }),
+    ).rejects.toThrow('Invalid Codegen Configuration!');
+  });
+});
