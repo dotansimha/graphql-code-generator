@@ -8,4 +8,12 @@ describe('sortPrependValues', () => {
 
     expect(sorted).toEqual(['/* comment */', `// This is a comment`, `import `]);
   });
+
+  it('Should not reorder the input array', () => {
+    const strings = [`import `, '/* comment */'];
+
+    sortPrependValues(strings);
+
+    expect(strings).toEqual([`import `, '/* comment */']);
+  });
 });

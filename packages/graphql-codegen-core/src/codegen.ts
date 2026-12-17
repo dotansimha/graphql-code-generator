@@ -214,6 +214,17 @@ export async function codegen(options: Types.GenerateOptions): Promise<string> {
         `Plugin ${name}`,
       );
 
+      options.onPluginOutput?.({
+        pluginName: name,
+        output: isComplexPluginOutput(result)
+          ? {
+              ...result,
+              prepend: result.prepend && [...result.prepend],
+              append: result.append && [...result.append],
+            }
+          : result,
+      });
+
       if (typeof result === 'string') {
         return result || '';
       }
@@ -240,13 +251,18 @@ export async function codegen(options: Types.GenerateOptions): Promise<string> {
     }),
   );
 
-  return [
-    ...sortPrependValues(Array.from(prepend.values())),
-    ...output,
-    ...Array.from(append.values()),
-  ]
-    .filter(Boolean)
-    .join('\n');
+  const sortedPrepend = sortPrependValues(Array.from(prepend.values()));
+  const appendValues = Array.from(append.values());
+
+  options.onOutputFileParts?.({
+    parts: {
+      prepend: [...sortedPrepend],
+      content: output.filter(Boolean).join('\n'),
+      append: [...appendValues],
+    },
+  });
+
+  return [...sortedPrepend, ...output, ...appendValues].filter(Boolean).join('\n');
 }
 
 function resolveCompareValue(a: string) {
@@ -269,9 +285,9 @@ function resolveCompareValue(a: string) {
 }
 
 export function sortPrependValues(values: string[]): string[] {
-  return values.sort((a: string, b: string) => {
-    const aV = resolveCompareValue(a);
-    const bV = resolveCompareValue(b);
+  return [...values].sort((first, second) => {
+    const aV = resolveCompareValue(first);
+    const bV = resolveCompareValue(second);
 
     if (aV < bV) {
       return -1;
