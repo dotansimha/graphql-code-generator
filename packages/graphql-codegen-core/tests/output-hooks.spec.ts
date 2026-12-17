@@ -56,6 +56,31 @@ describe('codegen output hooks', () => {
     });
   });
 
+  it('calls onPluginOutput in listed plugin order when an earlier plugin finishes last', async () => {
+    const calledPlugins: string[] = [];
+
+    await codegen({
+      ...baseOptions,
+      plugins: [{ slow: {} }, { plain: {} }, { slow: {} }],
+      pluginMap: {
+        slow: {
+          plugin: async () => {
+            await new Promise(resolve => setTimeout(resolve, 20));
+            return 'const slow = 1;';
+          },
+        },
+        plain: {
+          plugin: () => 'const plain = 2;',
+        },
+      },
+      onPluginOutput: ({ pluginName }) => {
+        calledPlugins.push(pluginName);
+      },
+    });
+
+    expect(calledPlugins).toEqual(['slow', 'plain', 'slow']);
+  });
+
   it('passes the file parts to onOutputFileParts', async () => {
     const receivedParts: Types.OutputFileParts[] = [];
 

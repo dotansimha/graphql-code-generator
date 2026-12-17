@@ -43,7 +43,8 @@ export namespace Types {
      */
     contentComparison?: Types.ContentComparison;
     /**
-     * @description Called with each plugin's raw output, right after the plugin runs.
+     * @description Called with each plugin's raw output once all plugins ran, in the order the plugins are listed.
+     * Plugins still run concurrently; only the calls wait.
      * `output` is a copy of what the plugin returned, so a `meta` on a {@link Types.ComplexPluginOutput} is visible
      * and changing `output` does not change the content `codegen()` returns.
      */

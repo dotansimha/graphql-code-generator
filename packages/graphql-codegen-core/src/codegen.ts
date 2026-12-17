@@ -184,7 +184,7 @@ export async function codegen(options: Types.GenerateOptions): Promise<string> {
   const prepend: Set<string> = new Set<string>();
   const append: Set<string> = new Set<string>();
 
-  const output = await Promise.all(
+  const pluginResults = await Promise.all(
     options.plugins.map(async plugin => {
       const name = Object.keys(plugin)[0];
       const pluginPackage = options.pluginMap[name];
@@ -214,19 +214,8 @@ export async function codegen(options: Types.GenerateOptions): Promise<string> {
         `Plugin ${name}`,
       );
 
-      options.onPluginOutput?.({
-        pluginName: name,
-        output: isComplexPluginOutput(result)
-          ? {
-              ...result,
-              prepend: result.prepend && [...result.prepend],
-              append: result.append && [...result.append],
-            }
-          : result,
-      });
-
       if (typeof result === 'string') {
-        return result || '';
+        return { name, result, content: result || '' };
       }
       if (isComplexPluginOutput(result)) {
         if (result.append && result.append.length > 0) {
@@ -244,12 +233,28 @@ export async function codegen(options: Types.GenerateOptions): Promise<string> {
             }
           }
         }
-        return result.content || '';
+        return { name, result, content: result.content || '' };
       }
 
-      return '';
+      return { name, result, content: '' };
     }),
   );
+
+  // Hooks fire in listed plugin order, not in the order plugins finish
+  for (const { name, result } of pluginResults) {
+    options.onPluginOutput?.({
+      pluginName: name,
+      output: isComplexPluginOutput(result)
+        ? {
+            ...result,
+            prepend: result.prepend && [...result.prepend],
+            append: result.append && [...result.append],
+          }
+        : result,
+    });
+  }
+
+  const output = pluginResults.map(pluginResult => pluginResult.content);
 
   const sortedPrepend = sortPrependValues(Array.from(prepend.values()));
   const appendValues = Array.from(append.values());
