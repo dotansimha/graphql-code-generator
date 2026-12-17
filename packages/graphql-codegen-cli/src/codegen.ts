@@ -563,7 +563,7 @@ export async function executeCodegen(
                                           ...new Set([...fileParts.append, ...parts.append]),
                                         ],
                                       };
-                                      stageOutput.files[filename] = fileParts;
+                                      stageOutput.files[filename] = structuredClone(fileParts);
                                     },
                                     // Fires in listed plugin order, so the later plugin wins on a `meta` key collision
                                     onPluginOutput: ({ output }) => {
