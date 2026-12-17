@@ -256,7 +256,7 @@ export async function codegen(options: Types.GenerateOptions): Promise<string> {
 
   const output = pluginResults.map(pluginResult => pluginResult.content);
 
-  const sortedPrepend = sortPrependValues(Array.from(prepend.values()));
+  const sortedPrepend = sortPrependValues({ values: Array.from(prepend.values()) });
   const appendValues = Array.from(append.values());
 
   options.onOutputFileParts?.({
@@ -289,7 +289,7 @@ function resolveCompareValue(a: string) {
   return 3;
 }
 
-export function sortPrependValues(values: string[]): string[] {
+export function sortPrependValues({ values }: { values: string[] }): string[] {
   return [...values].sort((first, second) => {
     const aV = resolveCompareValue(first);
     const bV = resolveCompareValue(second);
