@@ -7,13 +7,13 @@ import { buildASTSchema, DocumentNode, GraphQLError, GraphQLSchema, isSchema } f
 import { Listr, ListrTask } from 'listr2';
 import { codegen, sortPrependValues } from '@graphql-codegen/core';
 import {
-  CodegenPlugin,
   getCachedDocumentNodeFromSchema,
   isComplexPluginOutput,
   normalizeConfig,
   normalizeInstanceOrArray,
   normalizeOutputParam,
   Types,
+  type CodegenPlugin,
 } from '@graphql-codegen/plugin-helpers';
 import { NoTypeDefinitionsFound, type UnnormalizedTypeDefPointer } from '@graphql-tools/load';
 import { mergeTypeDefs } from '@graphql-tools/merge';
@@ -250,6 +250,7 @@ export async function executeCodegen(
             const stages = generates[filename];
             // The first stage holds the settings of the whole entry: schema, documents, preset, hooks, ...
             const [outputConfig] = stages;
+            const hooks = outputConfig.hooks || {};
 
             const title = `Generate to ${filename}`;
 
@@ -607,7 +608,9 @@ export async function executeCodegen(
                                     } satisfies Types.GenerateOptions,
                                   ];
 
-                              const process = async (outputArgs: Types.GenerateOptions) => {
+                              const process = async (
+                                outputArgs: Types.GenerateOptions,
+                              ): Promise<void> => {
                                 const output = await codegen({
                                   ...outputArgs,
                                   importExtension,
@@ -616,7 +619,7 @@ export async function executeCodegen(
                                 result.push({
                                   filename: outputArgs.filename,
                                   content: output,
-                                  hooks: outputConfig.hooks || {},
+                                  hooks,
                                   // A preset sets `outputArgs` per output via `buildGeneratesSection`.
                                   // Fall back to `outputConfig` so plugin outputs can opt in too.
                                   contentComparison:
@@ -648,7 +651,7 @@ export async function executeCodegen(
                               ]
                                 .filter(Boolean)
                                 .join('\n'),
-                              hooks: outputConfig.hooks || {},
+                              hooks,
                               contentComparison: outputConfig.contentComparison,
                               overwrite: outputConfig.overwrite,
                             });
