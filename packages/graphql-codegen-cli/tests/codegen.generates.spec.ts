@@ -88,9 +88,11 @@ describe('Array `generates` value', () => {
   it.each([
     { key: 'schema', value: SIMPLE_TEST_SCHEMA },
     { key: 'documents', value: 'query { f }' },
+    { key: 'externalDocuments', value: 'query { f }' },
     { key: 'hooks', value: { afterOneFileWrite: ['echo'] } },
     { key: 'overwrite', value: true },
     { key: 'contentComparison', value: 'disk' },
+    { key: 'watchPattern', value: 'src/**/*.ts' },
   ])('Should throw when a later element sets $key', async ({ key, value }) => {
     await expect(
       executeCodegen({

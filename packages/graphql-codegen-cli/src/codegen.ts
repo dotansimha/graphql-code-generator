@@ -173,9 +173,11 @@ export async function executeCodegen(
     const firstElementOnlyKeys = [
       'schema',
       'documents',
+      'externalDocuments',
       'hooks',
       'overwrite',
       'contentComparison',
+      'watchPattern',
     ] satisfies (keyof Types.ConfiguredOutput)[];
 
     for (const filename of generateKeys) {
