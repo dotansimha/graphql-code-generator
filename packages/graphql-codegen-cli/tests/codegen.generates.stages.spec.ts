@@ -3,8 +3,8 @@ import '@graphql-codegen/testing';
 import {
   getCachedDocumentNodeFromSchema,
   type CodegenPlugin,
+  type Types,
 } from '@graphql-codegen/plugin-helpers';
-import type { Types } from '@graphql-codegen/plugin-helpers';
 import { executeCodegen } from '../src/index.js';
 
 const SIMPLE_TEST_SCHEMA = /* GraphQL */ `
