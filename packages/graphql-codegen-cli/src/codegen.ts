@@ -560,9 +560,7 @@ export async function executeCodegen(
                                   } satisfies Types.GenerateOptions,
                                 ];
 
-                            const process = async (
-                              outputArgs: Types.GenerateOptions,
-                            ): Promise<void> => {
+                            const process = async (outputArgs: Types.GenerateOptions) => {
                               await codegen({
                                 ...outputArgs,
                                 importExtension,
