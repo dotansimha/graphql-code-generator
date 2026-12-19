@@ -4,6 +4,7 @@ import {
   getCachedDocumentNodeFromSchema,
   type CodegenPlugin,
 } from '@graphql-codegen/plugin-helpers';
+import type { Types } from '@graphql-codegen/plugin-helpers';
 import { executeCodegen } from '../src/index.js';
 
 const SIMPLE_TEST_SCHEMA = /* GraphQL */ `
@@ -425,6 +426,89 @@ describe('`generates` stages', () => {
       }
       documents:
       */"
+    `);
+  });
+
+  it('gives the next stage the documents of the last output when a preset builds several', async () => {
+    const twoOutputsPreset: Types.OutputPreset = {
+      buildGeneratesSection: options =>
+        [
+          { filename: 'a.ts', operation: 'query FromA { f }' },
+          { filename: 'b.ts', operation: 'query FromB { f }' },
+        ].map(({ filename, operation }) => ({
+          filename,
+          pluginMap: {
+            'inputs-printer': plugins['@graphql-codegen/inputs-printer'],
+            'documents-producer': plugins['@graphql-codegen/documents-producer'],
+          },
+          plugins: [
+            { 'inputs-printer': {} },
+            { 'documents-producer': { location: `${filename}.graphql`, operation } },
+          ],
+          schema: options.schema,
+          documents: options.documents,
+          config: options.config,
+        })),
+    };
+
+    const { result, error } = await executeCodegen({
+      schema: SIMPLE_TEST_SCHEMA,
+      pluginLoader: name => plugins[name],
+      generates: {
+        'out.ts': [{ preset: twoOutputsPreset }, { plugins: ['inputs-printer'] }],
+      },
+    });
+
+    expect(error).toBeNull();
+    expect(result).toMatchInlineSnapshot(`
+      [
+        {
+          "content": "/* INPUTS-PRINTER received schema:
+      type Query {
+        f: String
+      }
+      documents:
+      */
+      // DOCUMENTS
+      /* INPUTS-PRINTER received schema:
+      type Query {
+        f: String
+      }
+      documents:
+      b.ts.graphql: query FromB {
+        f
+      }
+      */
+      // DOCUMENTS",
+          "contentComparison": undefined,
+          "filename": "a.ts",
+          "hooks": {},
+          "overwrite": undefined,
+        },
+        {
+          "content": "/* INPUTS-PRINTER received schema:
+      type Query {
+        f: String
+      }
+      documents:
+      */
+      // DOCUMENTS
+      /* INPUTS-PRINTER received schema:
+      type Query {
+        f: String
+      }
+      documents:
+      b.ts.graphql: query FromB {
+        f
+      }
+      */
+      // DOCUMENTS",
+          "contentComparison": undefined,
+          "filename": "b.ts",
+          "hooks": {},
+          "overwrite": undefined,
+        },
+      ]
     `);
   });
 });
