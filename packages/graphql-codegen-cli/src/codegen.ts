@@ -565,11 +565,13 @@ export async function executeCodegen(
                                   } satisfies Types.GenerateOptions,
                                 ];
 
-                            const process = async (outputArgs: Types.GenerateOptions) => {
-                              const returned: {
-                                schema?: DocumentNode;
-                                documents?: Types.DocumentFile[];
-                              } = {};
+                            const process = async (
+                              outputArgs: Types.GenerateOptions,
+                            ): Promise<Pick<Types.ComplexPluginOutput, 'schema' | 'documents'>> => {
+                              const returned: Pick<
+                                Types.ComplexPluginOutput,
+                                'schema' | 'documents'
+                              > = {};
                               await codegen({
                                 ...outputArgs,
                                 importExtension,
