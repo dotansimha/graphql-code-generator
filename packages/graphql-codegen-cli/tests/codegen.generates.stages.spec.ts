@@ -1,6 +1,9 @@
 import { parse, print, printSchema } from 'graphql';
 import '@graphql-codegen/testing';
-import type { CodegenPlugin } from '@graphql-codegen/plugin-helpers';
+import {
+  getCachedDocumentNodeFromSchema,
+  type CodegenPlugin,
+} from '@graphql-codegen/plugin-helpers';
 import { executeCodegen } from '../src/index.js';
 
 const SIMPLE_TEST_SCHEMA = /* GraphQL */ `
@@ -26,6 +29,12 @@ const plugins: Record<string, CodegenPlugin> = {
     plugin: (_schema, _documents, config) => ({
       content: `// SCHEMA ${config.name}`,
       schema: parse(config.sdl),
+    }),
+  },
+  '@graphql-codegen/schema-echo': {
+    plugin: schema => ({
+      content: '// SCHEMA ECHO',
+      schema: getCachedDocumentNodeFromSchema(schema),
     }),
   },
   '@graphql-codegen/documents-producer': {
@@ -395,6 +404,27 @@ describe('`generates` stages', () => {
       "GraphQL Document Validation failed with 1 errors;
         Error 0: Cannot query field "nope" on type "Query".
           at GraphQL request:1:11"
+    `);
+  });
+
+  it('accepts a returned schema that uses a directive it does not define', async () => {
+    const { result, error } = await executeCodegen({
+      schema: 'type Query { f: String @auth }',
+      pluginLoader: name => plugins[name],
+      generates: {
+        'out.ts': [{ plugins: ['schema-echo'] }, { plugins: ['inputs-printer'] }],
+      },
+    });
+
+    expect(error).toBeNull();
+    expect(result[0].content).toMatchInlineSnapshot(`
+      "// SCHEMA ECHO
+      /* INPUTS-PRINTER received schema:
+      type Query {
+        f: String
+      }
+      documents:
+      */"
     `);
   });
 });

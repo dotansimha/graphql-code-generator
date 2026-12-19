@@ -624,7 +624,9 @@ export async function executeCodegen(
                             for (const returned of returnedByOutput) {
                               if (returned.schema) {
                                 stageSchema = returned.schema;
-                                stageSchemaAst = buildASTSchema(returned.schema);
+                                stageSchemaAst = buildASTSchema(returned.schema, {
+                                  assumeValidSDL: true,
+                                });
                               }
                               if (returned.documents) {
                                 // Without `hash`, core validates the documents again instead of
