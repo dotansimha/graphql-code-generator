@@ -475,6 +475,11 @@ export async function executeCodegen(
                           const contentComparisonByFilename: {
                             [filename: string]: Types.ContentComparison | undefined;
                           } = {};
+                          // What the next stage gets, replaced by the `schema` and `documents`
+                          // that a stage's plugins return
+                          let stageSchema = outputSchema;
+                          let stageSchemaAst = outputSchemaAst;
+                          let stageDocuments = outputDocuments;
 
                           for (const stage of stages) {
                             const normalizedPluginsArray = normalizeConfig(stage.plugins);
@@ -534,9 +539,9 @@ export async function executeCodegen(
                                       baseOutputDir: filename,
                                       presetConfig: outputConfig.presetConfig || {},
                                       plugins: normalizedPluginsArray,
-                                      schema: outputSchema,
-                                      schemaAst: outputSchemaAst,
-                                      documents: outputDocuments,
+                                      schema: stageSchema,
+                                      schemaAst: stageSchemaAst,
+                                      documents: stageDocuments,
                                       config: mergedConfig,
                                       pluginMap,
                                       pluginContext: stagePluginContext,
@@ -549,9 +554,9 @@ export async function executeCodegen(
                                   {
                                     filename,
                                     plugins: normalizedPluginsArray,
-                                    schema: outputSchema,
-                                    schemaAst: outputSchemaAst,
-                                    documents: outputDocuments,
+                                    schema: stageSchema,
+                                    schemaAst: stageSchemaAst,
+                                    documents: stageDocuments,
                                     config: mergedConfig,
                                     pluginMap,
                                     pluginContext: stagePluginContext,
@@ -560,7 +565,17 @@ export async function executeCodegen(
                                   } satisfies Types.GenerateOptions,
                                 ];
 
-                            const process = async (outputArgs: Types.GenerateOptions) => {
+                            // Kept per output index because outputs run concurrently,
+                            // and applied in output order after the stage so the last output wins
+                            const returnedByOutput: {
+                              schema?: DocumentNode;
+                              documents?: Types.DocumentFile[];
+                            }[] = outputs.map(() => ({}));
+
+                            const process = async (
+                              outputArgs: Types.GenerateOptions,
+                              outputIndex: number,
+                            ) => {
                               await codegen({
                                 ...outputArgs,
                                 importExtension,
@@ -591,6 +606,12 @@ export async function executeCodegen(
                                   if (isComplexPluginOutput(output) && output.meta) {
                                     Object.assign(stageOutput.meta, output.meta);
                                   }
+                                  if (isComplexPluginOutput(output) && output.schema) {
+                                    returnedByOutput[outputIndex].schema = output.schema;
+                                  }
+                                  if (isComplexPluginOutput(output) && output.documents) {
+                                    returnedByOutput[outputIndex].documents = output.documents;
+                                  }
                                 },
                               });
                               // A preset sets `outputArgs` per output via `buildGeneratesSection`.
@@ -603,6 +624,21 @@ export async function executeCodegen(
                               () => Promise.all(outputs.map(process)),
                               `Codegen: ${filename}`,
                             );
+
+                            for (const returned of returnedByOutput) {
+                              if (returned.schema) {
+                                stageSchema = returned.schema;
+                                stageSchemaAst = buildASTSchema(returned.schema);
+                              }
+                              if (returned.documents) {
+                                // Without `hash`, core validates the documents again instead of
+                                // reusing a cached result for the documents that had that hash
+                                stageDocuments = returned.documents.map(document => ({
+                                  ...document,
+                                  hash: undefined,
+                                }));
+                              }
+                            }
                           }
 
                           for (const [outputFilename, fileParts] of Object.entries(

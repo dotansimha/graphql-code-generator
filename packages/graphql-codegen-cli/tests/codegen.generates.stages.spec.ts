@@ -1,3 +1,4 @@
+import { parse, print, printSchema } from 'graphql';
 import '@graphql-codegen/testing';
 import type { CodegenPlugin } from '@graphql-codegen/plugin-helpers';
 import { executeCodegen } from '../src/index.js';
@@ -20,6 +21,34 @@ const plugins: Record<string, CodegenPlugin> = {
   '@graphql-codegen/consumer': {
     plugin: (_schema, _documents, _config, info) =>
       `/* CONSUMER received pluginContext.output: ${JSON.stringify(info?.pluginContext?.output, null, 2)} */`,
+  },
+  '@graphql-codegen/schema-producer': {
+    plugin: (_schema, _documents, config) => ({
+      content: `// SCHEMA ${config.name}`,
+      schema: parse(config.sdl),
+    }),
+  },
+  '@graphql-codegen/documents-producer': {
+    plugin: (_schema, _documents, config) => ({
+      content: '// DOCUMENTS',
+      documents: [{ location: config.location, document: parse(config.operation) }],
+    }),
+  },
+  '@graphql-codegen/documents-rewriter': {
+    plugin: (_schema, documents, config) => ({
+      content: '// REWRITTEN',
+      documents: documents.map(file => ({ ...file, document: parse(config.operation) })),
+    }),
+  },
+  '@graphql-codegen/inputs-printer': {
+    plugin: (schema, documents) =>
+      [
+        '/* INPUTS-PRINTER received schema:',
+        printSchema(schema),
+        'documents:',
+        ...documents.map(file => `${file.location}: ${file.document && print(file.document)}`),
+        '*/',
+      ].join('\n'),
   },
 };
 
@@ -228,5 +257,144 @@ describe('`generates` stages', () => {
       // END"
     `);
     expect(objectRun.result[0].content).toBe(arrayRun.result[0].content);
+  });
+
+  it('gives the next stage the schema a stage returns', async () => {
+    const { result, error } = await executeCodegen({
+      schema: SIMPLE_TEST_SCHEMA,
+      pluginLoader: name => plugins[name],
+      generates: {
+        'out.ts': [
+          { plugins: [{ 'schema-producer': { name: 'ONE', sdl: 'type Query { added: Int }' } }] },
+          { plugins: ['inputs-printer'] },
+        ],
+      },
+    });
+
+    expect(error).toBeNull();
+    expect(result[0].content).toMatchInlineSnapshot(`
+      "// SCHEMA ONE
+      /* INPUTS-PRINTER received schema:
+      type Query {
+        added: Int
+      }
+      documents:
+      */"
+    `);
+  });
+
+  it('gives the next stage the documents a stage returns', async () => {
+    const { result, error } = await executeCodegen({
+      schema: SIMPLE_TEST_SCHEMA,
+      documents: 'query Loaded { f }',
+      pluginLoader: name => plugins[name],
+      generates: {
+        'out.ts': [
+          {
+            plugins: [
+              {
+                'documents-producer': {
+                  location: 'returned.graphql',
+                  operation: 'query Returned { f }',
+                },
+              },
+            ],
+          },
+          { plugins: ['inputs-printer'] },
+        ],
+      },
+    });
+
+    expect(error).toBeNull();
+    expect(result[0].content).toMatchInlineSnapshot(`
+      "// DOCUMENTS
+      /* INPUTS-PRINTER received schema:
+      type Query {
+        f: String
+      }
+      documents:
+      returned.graphql: query Returned {
+        f
+      }
+      */"
+    `);
+  });
+
+  it('passes the schema and documents through a stage that returns neither', async () => {
+    const { result, error } = await executeCodegen({
+      schema: SIMPLE_TEST_SCHEMA,
+      documents: 'query Loaded { f }',
+      pluginLoader: name => plugins[name],
+      generates: {
+        'out.ts': [
+          { plugins: [{ producer: { content: '// ONE' } }] },
+          { plugins: ['inputs-printer'] },
+        ],
+      },
+    });
+
+    expect(error).toBeNull();
+    expect(result[0].content).toMatchInlineSnapshot(`
+      "// ONE
+      /* INPUTS-PRINTER received schema:
+      type Query {
+        f: String
+      }
+      documents:
+      1814714043.graphql: query Loaded {
+        f
+      }
+      */"
+    `);
+  });
+
+  it('gives the next stage the schema of the plugin listed last when several return one', async () => {
+    const { result, error } = await executeCodegen({
+      schema: SIMPLE_TEST_SCHEMA,
+      pluginLoader: name => plugins[name],
+      generates: {
+        'out.ts': [
+          {
+            plugins: [
+              { 'schema-producer': { name: 'A', sdl: 'type Query { fromA: Int }' } },
+              { 'schema-producer': { name: 'B', sdl: 'type Query { fromB: Int }' } },
+            ],
+          },
+          { plugins: ['inputs-printer'] },
+        ],
+      },
+    });
+
+    expect(error).toBeNull();
+    expect(result[0].content).toMatchInlineSnapshot(`
+      "// SCHEMA A
+      // SCHEMA B
+      /* INPUTS-PRINTER received schema:
+      type Query {
+        fromB: Int
+      }
+      documents:
+      */"
+    `);
+  });
+
+  it('validates returned documents that keep the hash of the loaded documents', async () => {
+    const { error } = await executeCodegen({
+      schema: SIMPLE_TEST_SCHEMA,
+      documents: 'query Q { f }',
+      pluginLoader: name => plugins[name],
+      generates: {
+        'out.ts': [
+          { plugins: [{ 'documents-rewriter': { operation: 'query Q { nope }' } }] },
+          { plugins: ['inputs-printer'] },
+        ],
+      },
+    });
+
+    expect(error?.message).toMatchInlineSnapshot(`
+      "GraphQL Document Validation failed with 1 errors;
+        Error 0: Cannot query field "nope" on type "Query".
+          at GraphQL request:1:11"
+    `);
   });
 });
