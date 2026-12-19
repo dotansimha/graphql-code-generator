@@ -190,14 +190,6 @@ export async function executeCodegen(
           throwInvalidGenerates();
         }
 
-        if (stage.preset && stages.length > 1) {
-          throw new Error(
-            `Invalid Codegen Configuration! \n
-        The "generates" entry "${filename}" has ${stages.length} elements, and the element at index ${stageIndex} uses a preset.
-        A preset can only be used in a "generates" entry with a single element.`,
-          );
-        }
-
         const firstElementOnlyKey = firstElementOnlyKeys.find(key => stage[key] !== undefined);
         if (stageIndex > 0 && firstElementOnlyKey) {
           throw new Error(

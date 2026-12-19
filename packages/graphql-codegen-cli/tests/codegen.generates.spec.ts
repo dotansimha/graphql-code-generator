@@ -85,20 +85,6 @@ describe('Array `generates` value', () => {
     ).rejects.toThrow('Invalid Codegen Configuration!');
   });
 
-  it('Should throw when an element uses a preset and there are multiple elements', async () => {
-    await expect(
-      executeCodegen({
-        schema: SIMPLE_TEST_SCHEMA,
-        generates: {
-          'out/': [
-            { preset: 'client', plugins: [] },
-            { plugins: [{ add: { content: '// SECOND_ELEMENT' } }] },
-          ],
-        },
-      }),
-    ).rejects.toThrow('A preset can only be used in a "generates" entry with a single element.');
-  });
-
   it.each([
     { key: 'schema', value: SIMPLE_TEST_SCHEMA },
     { key: 'documents', value: 'query { f }' },
