@@ -565,17 +565,11 @@ export async function executeCodegen(
                                   } satisfies Types.GenerateOptions,
                                 ];
 
-                            // Kept per output index because outputs run concurrently,
-                            // and applied in output order after the stage so the last output wins
-                            const returnedByOutput: {
-                              schema?: DocumentNode;
-                              documents?: Types.DocumentFile[];
-                            }[] = outputs.map(() => ({}));
-
-                            const process = async (
-                              outputArgs: Types.GenerateOptions,
-                              outputIndex: number,
-                            ) => {
+                            const process = async (outputArgs: Types.GenerateOptions) => {
+                              const returned: {
+                                schema?: DocumentNode;
+                                documents?: Types.DocumentFile[];
+                              } = {};
                               await codegen({
                                 ...outputArgs,
                                 importExtension,
@@ -607,10 +601,10 @@ export async function executeCodegen(
                                     Object.assign(stageOutput.meta, output.meta);
                                   }
                                   if (isComplexPluginOutput(output) && output.schema) {
-                                    returnedByOutput[outputIndex].schema = output.schema;
+                                    returned.schema = output.schema;
                                   }
                                   if (isComplexPluginOutput(output) && output.documents) {
-                                    returnedByOutput[outputIndex].documents = output.documents;
+                                    returned.documents = output.documents;
                                   }
                                 },
                               });
@@ -618,13 +612,15 @@ export async function executeCodegen(
                               // Fall back to `outputConfig` so the entry's setting applies otherwise.
                               contentComparisonByFilename[outputArgs.filename] =
                                 outputArgs.contentComparison ?? outputConfig.contentComparison;
+                              return returned;
                             };
 
-                            await context.profiler.run(
+                            const returnedByOutput = await context.profiler.run(
                               () => Promise.all(outputs.map(process)),
                               `Codegen: ${filename}`,
                             );
 
+                            // Applied in output order so the last output wins
                             for (const returned of returnedByOutput) {
                               if (returned.schema) {
                                 stageSchema = returned.schema;
