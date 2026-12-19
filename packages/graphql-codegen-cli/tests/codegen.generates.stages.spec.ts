@@ -435,20 +435,22 @@ describe('`generates` stages', () => {
         [
           { filename: 'a.ts', operation: 'query FromA { f }' },
           { filename: 'b.ts', operation: 'query FromB { f }' },
-        ].map(({ filename, operation }) => ({
-          filename,
-          pluginMap: {
-            'inputs-printer': plugins['@graphql-codegen/inputs-printer'],
-            'documents-producer': plugins['@graphql-codegen/documents-producer'],
-          },
-          plugins: [
-            { 'inputs-printer': {} },
-            { 'documents-producer': { location: `${filename}.graphql`, operation } },
-          ],
-          schema: options.schema,
-          documents: options.documents,
-          config: options.config,
-        })),
+        ].map(
+          ({ filename, operation }): Types.GenerateOptions => ({
+            filename,
+            pluginMap: {
+              'inputs-printer': plugins['@graphql-codegen/inputs-printer'],
+              'documents-producer': plugins['@graphql-codegen/documents-producer'],
+            },
+            plugins: [
+              { 'inputs-printer': {} },
+              { 'documents-producer': { location: `${filename}.graphql`, operation } },
+            ],
+            schema: options.schema,
+            documents: options.documents,
+            config: options.config,
+          }),
+        ),
     };
 
     const { result, error } = await executeCodegen({
