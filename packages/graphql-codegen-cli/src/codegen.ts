@@ -462,14 +462,12 @@ export async function executeCodegen(
                           debugLog(`[CLI] Generating output`);
                           const pluginLoader =
                             config.pluginLoader || makeDefaultLoader(context.cwd);
-                          const isMultiStage = stages.length > 1;
 
-                          // With several stages, every stage adds its file parts and plugin `meta` here,
+                          // Every stage adds its file parts and plugin `meta` here,
                           // and later stages read it as `pluginContext.output`.
                           const stageOutput: Types.StageOutput = { files: {}, meta: {} };
-                          const stagePluginContext = isMultiStage
-                            ? { ...pluginContext, output: stageOutput }
-                            : pluginContext;
+                          // A copy, because all `generates` entries share `pluginContext` and run concurrently
+                          const stagePluginContext = { ...pluginContext, output: stageOutput };
                           let fileParts: Types.OutputFileParts = {
                             prepend: [],
                             content: '',
@@ -527,7 +525,56 @@ export async function executeCodegen(
                                 )
                               : [];
 
-                            if (isMultiStage) {
+                            if (preset) {
+                              const outputs = await context.profiler.run(
+                                async () =>
+                                  preset.buildGeneratesSection({
+                                    baseOutputDir: filename,
+                                    presetConfig: outputConfig.presetConfig || {},
+                                    plugins: normalizedPluginsArray,
+                                    schema: outputSchema,
+                                    schemaAst: outputSchemaAst,
+                                    documents: outputDocuments,
+                                    config: mergedConfig,
+                                    pluginMap,
+                                    pluginContext,
+                                    profiler: context.profiler,
+                                    documentTransforms,
+                                  }),
+                                `Build Generates Section: ${filename}`,
+                              );
+
+                              const process = async (
+                                outputArgs: Types.GenerateOptions,
+                              ): Promise<void> => {
+                                const output = await codegen({
+                                  ...outputArgs,
+                                  importExtension,
+                                  cache,
+                                });
+                                result.push({
+                                  filename: outputArgs.filename,
+                                  content: output,
+                                  hooks,
+                                  // A preset sets `outputArgs` per output via `buildGeneratesSection`.
+                                  // Fall back to `outputConfig` so the entry's setting applies otherwise.
+                                  contentComparison:
+                                    outputArgs.contentComparison ?? outputConfig.contentComparison,
+
+                                  // Carry the entry's `overwrite` onto the file so the CLI can honor it per file.
+                                  // Unlike `contentComparison`, this is intentionally not
+                                  // `outputArgs.overwrite ?? outputConfig.overwrite`: presets should not
+                                  // be able to set `overwrite` per file from buildGeneratesSection
+                                  // (a capability this doesn't need).
+                                  overwrite: outputConfig.overwrite,
+                                });
+                              };
+
+                              await context.profiler.run(
+                                () => Promise.all(outputs.map(process)),
+                                `Codegen: ${filename}`,
+                              );
+                            } else {
                               await context.profiler.run(
                                 () =>
                                   codegen({
@@ -568,74 +615,10 @@ export async function executeCodegen(
                                   }),
                                 `Codegen: ${filename} (stage ${stageIndex})`,
                               );
-                            } else {
-                              const outputs: Types.GenerateOptions[] = preset
-                                ? await context.profiler.run(
-                                    async () =>
-                                      preset.buildGeneratesSection({
-                                        baseOutputDir: filename,
-                                        presetConfig: outputConfig.presetConfig || {},
-                                        plugins: normalizedPluginsArray,
-                                        schema: outputSchema,
-                                        schemaAst: outputSchemaAst,
-                                        documents: outputDocuments,
-                                        config: mergedConfig,
-                                        pluginMap,
-                                        pluginContext,
-                                        profiler: context.profiler,
-                                        documentTransforms,
-                                      }),
-                                    `Build Generates Section: ${filename}`,
-                                  )
-                                : [
-                                    {
-                                      filename,
-                                      plugins: normalizedPluginsArray,
-                                      schema: outputSchema,
-                                      schemaAst: outputSchemaAst,
-                                      documents: outputDocuments,
-                                      config: mergedConfig,
-                                      pluginMap,
-                                      pluginContext,
-                                      profiler: context.profiler,
-                                      documentTransforms,
-                                    } satisfies Types.GenerateOptions,
-                                  ];
-
-                              const process = async (
-                                outputArgs: Types.GenerateOptions,
-                              ): Promise<void> => {
-                                const output = await codegen({
-                                  ...outputArgs,
-                                  importExtension,
-                                  cache,
-                                });
-                                result.push({
-                                  filename: outputArgs.filename,
-                                  content: output,
-                                  hooks,
-                                  // A preset sets `outputArgs` per output via `buildGeneratesSection`.
-                                  // Fall back to `outputConfig` so plugin outputs can opt in too.
-                                  contentComparison:
-                                    outputArgs.contentComparison ?? outputConfig.contentComparison,
-
-                                  // Carry the entry's `overwrite` onto the file so the CLI can honor it per file.
-                                  // Unlike `contentComparison`, this is intentionally not
-                                  // `outputArgs.overwrite ?? outputConfig.overwrite`: presets should not
-                                  // be able to set `overwrite` per file from buildGeneratesSection
-                                  // (a capability this doesn't need).
-                                  overwrite: outputConfig.overwrite,
-                                });
-                              };
-
-                              await context.profiler.run(
-                                () => Promise.all(outputs.map(process)),
-                                `Codegen: ${filename}`,
-                              );
                             }
                           }
 
-                          if (isMultiStage) {
+                          if (!preset) {
                             result.push({
                               filename,
                               content: [

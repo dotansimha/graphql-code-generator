@@ -147,7 +147,7 @@ describe('`generates` stages', () => {
     );
   });
 
-  it('writes a single-element array and a plain object the same way, without `output`', async () => {
+  it('writes a single-element array and a plain object the same way, with an empty `output`', async () => {
     const singleStage = {
       plugins: [
         {
@@ -176,7 +176,7 @@ describe('`generates` stages', () => {
     expect(arrayRun.error).toBeNull();
     expect(objectRun.error).toBeNull();
     expect(arrayRun.result[0].content).toBe(
-      '// HEADER\nimport a from "a";\n// ONE\n// CONSUMER: undefined\n// END',
+      '// HEADER\nimport a from "a";\n// ONE\n// CONSUMER: {"files":{},"meta":{}}\n// END',
     );
     expect(objectRun.result[0].content).toBe(arrayRun.result[0].content);
   });
