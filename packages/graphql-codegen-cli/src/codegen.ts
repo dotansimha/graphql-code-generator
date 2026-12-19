@@ -5,14 +5,15 @@ import path from 'path';
 import { pathToFileURL } from 'url';
 import { buildASTSchema, DocumentNode, GraphQLError, GraphQLSchema, isSchema } from 'graphql';
 import { Listr, ListrTask } from 'listr2';
-import { codegen } from '@graphql-codegen/core';
+import { codegen, sortPrependValues } from '@graphql-codegen/core';
 import {
-  CodegenPlugin,
   getCachedDocumentNodeFromSchema,
+  isComplexPluginOutput,
   normalizeConfig,
   normalizeInstanceOrArray,
   normalizeOutputParam,
   Types,
+  type CodegenPlugin,
 } from '@graphql-codegen/plugin-helpers';
 import { NoTypeDefinitionsFound, type UnnormalizedTypeDefPointer } from '@graphql-tools/load';
 import { mergeTypeDefs } from '@graphql-tools/merge';
@@ -22,7 +23,6 @@ import { isESMModule } from './isESMModule.js';
 import { getPluginByName } from './plugins.js';
 import { getPresetByName } from './presets.js';
 import { debugLog, printLogs } from './utils/debugging.js';
-import { getLogger } from './utils/logger.js';
 
 const makeDefaultLoader = (from: string) => {
   if (fs.statSync(from).isDirectory()) {
@@ -74,8 +74,6 @@ function createCache(): <T>(
 export async function executeCodegen(
   input: CodegenContext | Types.Config,
 ): Promise<{ result: Types.FileOutput[]; error: Error | null }> {
-  let warnedAboutConfigArray = false;
-
   const context = ensureContext(input);
   const config = context.getConfig();
   const pluginContext = context.getPluginContext();
@@ -85,7 +83,8 @@ export async function executeCodegen(
   let rootSchemas: Types.Schema[];
   let rootDocuments: Types.OperationDocument[];
   let rootExternalDocuments: Types.OperationDocument[];
-  const generates: { [filename: string]: Types.ConfiguredOutput } = {};
+  // Each filename maps to its stages: the elements of its `generates` value, run in order
+  const generates: { [filename: string]: Types.ConfiguredOutput[] } = {};
 
   const cache = createCache();
 
@@ -171,28 +170,45 @@ export async function executeCodegen(
       throwInvalidGenerates();
     }
 
+    const firstElementOnlyKeys = [
+      'schema',
+      'documents',
+      'externalDocuments',
+      'hooks',
+      'overwrite',
+      'contentComparison',
+      'watchPattern',
+    ] satisfies (keyof Types.ConfiguredOutput)[];
+
     for (const filename of generateKeys) {
-      const normalizedOutputArray = normalizeOutputParam(config.generates[filename]);
-      if (normalizedOutputArray.length > 1 && !warnedAboutConfigArray) {
-        warnedAboutConfigArray = true;
-        getLogger().warn('Multiple generates config detected. Only the first one is used.');
-      }
+      const stages = normalizeOutputParam(config.generates[filename]);
 
-      generates[filename] = normalizedOutputArray[0];
-      const output = generates[filename];
-
-      if (!output || (!output.preset && (!output.plugins || output.plugins.length === 0))) {
+      if (stages.length === 0) {
         throwInvalidGenerates();
       }
+
+      for (const [stageIndex, stage] of stages.entries()) {
+        if (!stage || (!stage.preset && (!stage.plugins || stage.plugins.length === 0))) {
+          throwInvalidGenerates();
+        }
+
+        const firstElementOnlyKey = firstElementOnlyKeys.find(key => stage[key] !== undefined);
+        if (stageIndex > 0 && firstElementOnlyKey) {
+          throw new Error(
+            `Invalid Codegen Configuration! \n
+        The element at index ${stageIndex} of the "generates" entry "${filename}" sets "${firstElementOnlyKey}".
+        Only the first element of a "generates" array can set ${firstElementOnlyKeys.map(key => `"${key}"`).join(', ')}.`,
+          );
+        }
+      }
+
+      generates[filename] = stages;
     }
 
     if (
       rootSchemas.length === 0 &&
-      Object.keys(generates).some(
-        filename =>
-          !generates[filename].schema ||
-          (Array.isArray(generates[filename].schema === 'object') &&
-            (generates[filename].schema as unknown as any[]).length === 0),
+      Object.values(generates).some(
+        ([{ schema }]) => !schema || (Array.isArray(schema) && schema.length === 0),
       )
     ) {
       throw new Error(
@@ -225,7 +241,10 @@ export async function executeCodegen(
         title: 'Generate outputs',
         task: (ctx, task) => {
           const generateTasks: ListrTask<Ctx>[] = Object.keys(generates).map(filename => {
-            const outputConfig = generates[filename];
+            const stages = generates[filename];
+            // The first stage holds the settings of the whole entry: schema, documents, preset, hooks, ...
+            const [outputConfig] = stages;
+            const hooks = outputConfig.hooks || {};
 
             const title = `Generate to ${filename}`;
 
@@ -234,7 +253,6 @@ export async function executeCodegen(
               async task(_, subTask) {
                 let outputSchemaAst: GraphQLSchema;
                 let outputSchema: DocumentNode;
-                const outputFileTemplateConfig = outputConfig.config || {};
                 const outputDocuments: Types.DocumentFile[] = [];
                 const outputSpecificSchemas = normalizeInstanceOrArray<Types.Schema>(
                   outputConfig.schema,
@@ -442,101 +460,165 @@ export async function executeCodegen(
                       task: wrapTask(
                         async () => {
                           debugLog(`[CLI] Generating output`);
-                          const normalizedPluginsArray = normalizeConfig(outputConfig.plugins);
-
                           const pluginLoader =
                             config.pluginLoader || makeDefaultLoader(context.cwd);
-                          const pluginPackages = await Promise.all(
-                            normalizedPluginsArray.map(plugin =>
-                              getPluginByName(Object.keys(plugin)[0], pluginLoader),
-                            ),
-                          );
 
-                          const pluginMap: {
-                            [name: string]: CodegenPlugin;
-                          } = Object.fromEntries(
-                            pluginPackages.map((pkg, i) => {
-                              const plugin = normalizedPluginsArray[i];
-                              const name = Object.keys(plugin)[0];
-                              return [name, pkg];
-                            }),
-                          );
+                          // Every stage adds its file parts and plugin `meta` here,
+                          // and later stages read it as `pluginContext.output`.
+                          const stageOutput: Types.StageOutput = { files: {}, meta: {} };
+                          // A copy, because all `generates` entries share `pluginContext` and run concurrently
+                          const stagePluginContext = { ...pluginContext, output: stageOutput };
+                          // The parts of each file, kept apart from `stageOutput.files` so a plugin
+                          // that changes `pluginContext.output` can't rewrite an earlier stage's parts
+                          const filePartsByFilename: { [filename: string]: Types.OutputFileParts } =
+                            {};
+                          const contentComparisonByFilename: {
+                            [filename: string]: Types.ContentComparison | undefined;
+                          } = {};
 
-                          const rawMergedConfig = {
-                            ...rootConfig,
-                            importExtension: config.importExtension,
-                            ...(typeof outputFileTemplateConfig === 'string'
-                              ? { value: outputFileTemplateConfig }
-                              : outputFileTemplateConfig),
-                          };
+                          for (const stage of stages) {
+                            const normalizedPluginsArray = normalizeConfig(stage.plugins);
 
-                          const importExtension = rawMergedConfig.importExtension ?? '';
+                            const pluginPackages = await Promise.all(
+                              normalizedPluginsArray.map(plugin =>
+                                getPluginByName(Object.keys(plugin)[0], pluginLoader),
+                              ),
+                            );
 
-                          const mergedConfig = {
-                            ...rawMergedConfig,
-                            importExtension,
-                          };
+                            const pluginMap: {
+                              [name: string]: CodegenPlugin;
+                            } = Object.fromEntries(
+                              pluginPackages.map((pluginPackage, pluginIndex) => {
+                                const plugin = normalizedPluginsArray[pluginIndex];
+                                const name = Object.keys(plugin)[0];
+                                return [name, pluginPackage];
+                              }),
+                            );
 
-                          const documentTransforms = Array.isArray(outputConfig.documentTransforms)
-                            ? await Promise.all(
-                                outputConfig.documentTransforms.map(async (config, index) => {
-                                  return await getDocumentTransform(
-                                    config,
-                                    makeDefaultLoader(context.cwd),
-                                    `the element at index ${index} of the documentTransforms`,
-                                  );
-                                }),
-                              )
-                            : [];
+                            const stageTemplateConfig = stage.config || {};
+                            // A string `config` is passed to the plugins as `value`
+                            const stageConfig =
+                              typeof stageTemplateConfig === 'string'
+                                ? { value: stageTemplateConfig }
+                                : stageTemplateConfig;
 
-                          const outputs: Types.GenerateOptions[] = preset
-                            ? await context.profiler.run(
-                                async () =>
-                                  preset.buildGeneratesSection({
-                                    baseOutputDir: filename,
-                                    presetConfig: outputConfig.presetConfig || {},
+                            const rawMergedConfig = {
+                              ...rootConfig,
+                              importExtension: config.importExtension,
+                              ...stageConfig,
+                            };
+
+                            const importExtension = rawMergedConfig.importExtension ?? '';
+
+                            const mergedConfig = {
+                              ...rawMergedConfig,
+                              importExtension,
+                            };
+
+                            const documentTransforms = Array.isArray(stage.documentTransforms)
+                              ? await Promise.all(
+                                  stage.documentTransforms.map(async (config, index) => {
+                                    return await getDocumentTransform(
+                                      config,
+                                      makeDefaultLoader(context.cwd),
+                                      `the element at index ${index} of the documentTransforms`,
+                                    );
+                                  }),
+                                )
+                              : [];
+
+                            const outputs: Types.GenerateOptions[] = preset
+                              ? await context.profiler.run(
+                                  async () =>
+                                    preset.buildGeneratesSection({
+                                      baseOutputDir: filename,
+                                      presetConfig: outputConfig.presetConfig || {},
+                                      plugins: normalizedPluginsArray,
+                                      schema: outputSchema,
+                                      schemaAst: outputSchemaAst,
+                                      documents: outputDocuments,
+                                      config: mergedConfig,
+                                      pluginMap,
+                                      pluginContext: stagePluginContext,
+                                      profiler: context.profiler,
+                                      documentTransforms,
+                                    }),
+                                  `Build Generates Section: ${filename}`,
+                                )
+                              : [
+                                  {
+                                    filename,
                                     plugins: normalizedPluginsArray,
                                     schema: outputSchema,
                                     schemaAst: outputSchemaAst,
                                     documents: outputDocuments,
                                     config: mergedConfig,
                                     pluginMap,
-                                    pluginContext,
+                                    pluginContext: stagePluginContext,
                                     profiler: context.profiler,
                                     documentTransforms,
-                                  }),
-                                `Build Generates Section: ${filename}`,
-                              )
-                            : [
-                                {
-                                  filename,
-                                  plugins: normalizedPluginsArray,
-                                  schema: outputSchema,
-                                  schemaAst: outputSchemaAst,
-                                  documents: outputDocuments,
-                                  config: mergedConfig,
-                                  pluginMap,
-                                  pluginContext,
-                                  profiler: context.profiler,
-                                  documentTransforms,
-                                } satisfies Types.GenerateOptions,
-                              ];
+                                  } satisfies Types.GenerateOptions,
+                                ];
 
-                          const process = async (outputArgs: Types.GenerateOptions) => {
-                            const output = await codegen({
-                              ...outputArgs,
-                              importExtension,
-                              cache,
-                            });
-                            result.push({
-                              filename: outputArgs.filename,
-                              content: output,
-                              hooks: outputConfig.hooks || {},
+                            const process = async (outputArgs: Types.GenerateOptions) => {
+                              await codegen({
+                                ...outputArgs,
+                                importExtension,
+                                cache,
+                                onOutputFileParts: ({ parts }) => {
+                                  const fileParts = filePartsByFilename[outputArgs.filename] || {
+                                    prepend: [],
+                                    content: '',
+                                    append: [],
+                                  };
+                                  filePartsByFilename[outputArgs.filename] = {
+                                    prepend: sortPrependValues({
+                                      values: [
+                                        ...new Set([...fileParts.prepend, ...parts.prepend]),
+                                      ],
+                                    }),
+                                    content: [fileParts.content, parts.content]
+                                      .filter(Boolean)
+                                      .join('\n'),
+                                    append: [...new Set([...fileParts.append, ...parts.append])],
+                                  };
+                                  stageOutput.files[outputArgs.filename] = structuredClone(
+                                    filePartsByFilename[outputArgs.filename],
+                                  );
+                                },
+                                // Fires in listed plugin order, so the later plugin wins on a `meta` key collision
+                                onPluginOutput: ({ output }) => {
+                                  if (isComplexPluginOutput(output) && output.meta) {
+                                    Object.assign(stageOutput.meta, output.meta);
+                                  }
+                                },
+                              });
                               // A preset sets `outputArgs` per output via `buildGeneratesSection`.
-                              // Fall back to `outputConfig` so plugin outputs can opt in too.
-                              contentComparison:
-                                outputArgs.contentComparison ?? outputConfig.contentComparison,
+                              // Fall back to `outputConfig` so the entry's setting applies otherwise.
+                              contentComparisonByFilename[outputArgs.filename] =
+                                outputArgs.contentComparison ?? outputConfig.contentComparison;
+                            };
 
+                            await context.profiler.run(
+                              () => Promise.all(outputs.map(process)),
+                              `Codegen: ${filename}`,
+                            );
+                          }
+
+                          for (const [outputFilename, fileParts] of Object.entries(
+                            filePartsByFilename,
+                          )) {
+                            result.push({
+                              filename: outputFilename,
+                              content: [
+                                ...fileParts.prepend,
+                                fileParts.content,
+                                ...fileParts.append,
+                              ]
+                                .filter(Boolean)
+                                .join('\n'),
+                              hooks,
+                              contentComparison: contentComparisonByFilename[outputFilename],
                               // Carry the entry's `overwrite` onto the file so the CLI can honor it per file.
                               // Unlike `contentComparison`, this is intentionally not
                               // `outputArgs.overwrite ?? outputConfig.overwrite`: presets should not
@@ -544,12 +626,7 @@ export async function executeCodegen(
                               // (a capability this doesn't need).
                               overwrite: outputConfig.overwrite,
                             });
-                          };
-
-                          await context.profiler.run(
-                            () => Promise.all(outputs.map(process)),
-                            `Codegen: ${filename}`,
-                          );
+                          }
                         },
                         filename,
                         `Generate: ${filename}`,
