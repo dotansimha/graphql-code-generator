@@ -19,12 +19,9 @@ const plugins: Record<string, CodegenPlugin> = {
   },
   '@graphql-codegen/consumer': {
     plugin: (_schema, _documents, _config, info) =>
-      `// CONSUMER: ${JSON.stringify(info?.pluginContext?.output)}`,
+      `/* CONSUMER received pluginContext.output: ${JSON.stringify(info?.pluginContext?.output, null, 2)} */`,
   },
 };
-
-const readConsumerOutput = ({ content }: { content: string }): unknown =>
-  JSON.parse(content.split('// CONSUMER: ')[1].split('\n')[0]);
 
 describe('`generates` stages', () => {
   it('runs the stages in order and appends their content to one file', async () => {
@@ -43,7 +40,11 @@ describe('`generates` stages', () => {
     expect(error).toBeNull();
     expect(result.length).toBe(1);
     expect(result[0].filename).toBe('out.ts');
-    expect(result[0].content).toBe('// ONE\n// TWO\n// THREE');
+    expect(result[0].content).toMatchInlineSnapshot(`
+      "// ONE
+      // TWO
+      // THREE"
+    `);
   });
 
   it('gives the first stage empty files and meta', async () => {
@@ -56,7 +57,13 @@ describe('`generates` stages', () => {
     });
 
     expect(error).toBeNull();
-    expect(readConsumerOutput({ content: result[0].content })).toEqual({ files: {}, meta: {} });
+    expect(result[0].content).toMatchInlineSnapshot(`
+      "/* CONSUMER received pluginContext.output: {
+        "files": {},
+        "meta": {}
+      } */
+      // TWO"
+    `);
   });
 
   it('lets a later stage read the content and meta of earlier stages', async () => {
@@ -83,10 +90,27 @@ describe('`generates` stages', () => {
     });
 
     expect(error).toBeNull();
-    expect(readConsumerOutput({ content: result[0].content })).toEqual({
-      files: { 'out.ts': { prepend: ['// HEADER'], content: '// ONE', append: ['// END'] } },
-      meta: { a: 1 },
-    });
+    expect(result[0].content).toMatchInlineSnapshot(`
+      "// HEADER
+      // ONE
+      /* CONSUMER received pluginContext.output: {
+        "files": {
+          "out.ts": {
+            "prepend": [
+              "// HEADER"
+            ],
+            "content": "// ONE",
+            "append": [
+              "// END"
+            ]
+          }
+        },
+        "meta": {
+          "a": 1
+        }
+      } */
+      // END"
+    `);
   });
 
   it('lets the meta of a later stage win on a collision', async () => {
@@ -103,10 +127,23 @@ describe('`generates` stages', () => {
     });
 
     expect(error).toBeNull();
-    expect(readConsumerOutput({ content: result[0].content })).toEqual({
-      files: { 'out.ts': { prepend: [], content: '// ONE\n// TWO', append: [] } },
-      meta: { a: 1, b: 2 },
-    });
+    expect(result[0].content).toMatchInlineSnapshot(`
+      "// ONE
+      // TWO
+      /* CONSUMER received pluginContext.output: {
+        "files": {
+          "out.ts": {
+            "prepend": [],
+            "content": "// ONE\\n// TWO",
+            "append": []
+          }
+        },
+        "meta": {
+          "a": 1,
+          "b": 2
+        }
+      } */"
+    `);
   });
 
   it('writes the prepend lines of all stages sorted and deduped, then their content in order, then their append lines', async () => {
@@ -142,9 +179,14 @@ describe('`generates` stages', () => {
     });
 
     expect(error).toBeNull();
-    expect(result[0].content).toBe(
-      '// HEADER\nimport b from "b";\n// ONE\n// TWO\n// END_ONE\n// END_TWO',
-    );
+    expect(result[0].content).toMatchInlineSnapshot(`
+      "// HEADER
+      import b from "b";
+      // ONE
+      // TWO
+      // END_ONE
+      // END_TWO"
+    `);
   });
 
   it('writes a single-element array and a plain object the same way, with an empty `output`', async () => {
@@ -175,9 +217,16 @@ describe('`generates` stages', () => {
 
     expect(arrayRun.error).toBeNull();
     expect(objectRun.error).toBeNull();
-    expect(arrayRun.result[0].content).toBe(
-      '// HEADER\nimport a from "a";\n// ONE\n// CONSUMER: {"files":{},"meta":{}}\n// END',
-    );
+    expect(arrayRun.result[0].content).toMatchInlineSnapshot(`
+      "// HEADER
+      import a from "a";
+      // ONE
+      /* CONSUMER received pluginContext.output: {
+        "files": {},
+        "meta": {}
+      } */
+      // END"
+    `);
     expect(objectRun.result[0].content).toBe(arrayRun.result[0].content);
   });
 });
