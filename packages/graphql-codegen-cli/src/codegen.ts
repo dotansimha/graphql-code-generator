@@ -476,19 +476,11 @@ export async function executeCodegen(
                           const contentComparisonByFilename: {
                             [filename: string]: Types.ContentComparison | undefined;
                           } = {};
-                          // What the next stage gets, replaced by the `schema` that a stage's plugins return
+                          // What the next stage gets, replaced by the `schema` and `documents`
+                          // that a stage's plugins return
                           let stageSchema = outputSchema;
                           let stageSchemaAst = outputSchemaAst;
-                          // The documents of each file: the `documents` its last output returned,
-                          // or else the `documents` that output was given
-                          const documentsByFilename: {
-                            [filename: string]: Types.DocumentFile[];
-                          } = {};
-                          // The options a preset stage last ran each of its files with, e.g. the per-file
-                          // `config` and `skipDocumentsValidation` the preset set for it
-                          const outputArgsByFilename: {
-                            [filename: string]: Types.GenerateOptions | undefined;
-                          } = {};
+                          let stageDocuments = outputDocuments;
 
                           for (const stage of stages) {
                             const stagePreset = stage.preset
@@ -550,25 +542,7 @@ export async function executeCodegen(
                                 )
                               : [];
 
-                            // The documents of all files, deduped by `location` with a later file winning,
-                            // or the loaded documents when there is no file yet.
-                            // For example, files `a.ts`: [x.graphql (v1), no location] and
-                            // `b.ts`: [x.graphql (v2), y.graphql] → [x.graphql (v2), no location, y.graphql]
-                            const filesDocuments = Object.values(documentsByFilename);
-                            const presetDocuments =
-                              filesDocuments.length === 0
-                                ? outputDocuments
-                                : [
-                                    ...new Map(
-                                      filesDocuments
-                                        .flat()
-                                        .map(document => [document.location || Symbol(), document]),
-                                    ).values(),
-                                  ];
-                            // A stage without a preset runs on every file written so far,
-                            // or on the `generates` key when there is none yet
-                            const pluginStageFilenames = Object.keys(filePartsByFilename);
-
+                            // A stage without a preset runs once, on the `generates` key
                             const outputs: Types.GenerateOptions[] = stagePreset
                               ? await context.profiler.run(
                                   async () =>
@@ -578,7 +552,7 @@ export async function executeCodegen(
                                       plugins: normalizedPluginsArray,
                                       schema: stageSchema,
                                       schemaAst: stageSchemaAst,
-                                      documents: presetDocuments,
+                                      documents: stageDocuments,
                                       config: mergedConfig,
                                       pluginMap,
                                       pluginContext: stagePluginContext,
@@ -587,31 +561,20 @@ export async function executeCodegen(
                                     }),
                                   `Build Generates Section: ${filename}`,
                                 )
-                              : (pluginStageFilenames.length > 0
-                                  ? pluginStageFilenames
-                                  : [filename]
-                                ).map((outputFilename): Types.GenerateOptions => {
-                                  // Not set for a file no preset stage wrote
-                                  const fileOutputArgs = outputArgsByFilename[outputFilename];
-                                  return {
-                                    filename: outputFilename,
+                              : [
+                                  {
+                                    filename,
                                     plugins: normalizedPluginsArray,
                                     schema: stageSchema,
                                     schemaAst: stageSchemaAst,
-                                    documents:
-                                      documentsByFilename[outputFilename] || outputDocuments,
-                                    // The stage's `config` laid over the file's.
-                                    // For example, file `{ label: 'A', externalFragments: [BFields] }`
-                                    // and stage `{ label: 'B' }` → `{ label: 'B', externalFragments: [BFields] }`
-                                    config: { ...fileOutputArgs?.config, ...mergedConfig },
-                                    skipDocumentsValidation:
-                                      fileOutputArgs?.skipDocumentsValidation,
+                                    documents: stageDocuments,
+                                    config: mergedConfig,
                                     pluginMap,
                                     pluginContext: stagePluginContext,
                                     profiler: context.profiler,
                                     documentTransforms,
-                                  };
-                                });
+                                  } satisfies Types.GenerateOptions,
+                                ];
 
                             const process = async (
                               outputArgs: Types.GenerateOptions,
@@ -650,10 +613,19 @@ export async function executeCodegen(
                                   if (isComplexPluginOutput(output) && output.meta) {
                                     Object.assign(stageOutput.meta, output.meta);
                                   }
-                                  if (isComplexPluginOutput(output) && output.schema) {
+                                  // A preset stage passes the schema and documents on as they are
+                                  if (
+                                    !stagePreset &&
+                                    isComplexPluginOutput(output) &&
+                                    output.schema
+                                  ) {
                                     returned.schema = output.schema;
                                   }
-                                  if (isComplexPluginOutput(output) && output.documents) {
+                                  if (
+                                    !stagePreset &&
+                                    isComplexPluginOutput(output) &&
+                                    output.documents
+                                  ) {
                                     returned.documents = output.documents;
                                   }
                                 },
@@ -674,25 +646,21 @@ export async function executeCodegen(
                             );
 
                             // Applied in output order so the last output wins
-                            for (const [outputIndex, returned] of returnedByOutput.entries()) {
+                            for (const returned of returnedByOutput) {
                               if (returned.schema) {
                                 stageSchema = returned.schema;
                                 stageSchemaAst = buildASTSchema(returned.schema, {
                                   assumeValidSDL: true,
                                 });
                               }
-                              const outputArgs = outputs[outputIndex];
-                              if (stagePreset) {
-                                outputArgsByFilename[outputArgs.filename] = outputArgs;
+                              if (returned.documents) {
+                                // Without `hash`, core validates the documents again instead of
+                                // reusing a cached result for the documents that had that hash
+                                stageDocuments = returned.documents.map(document => ({
+                                  ...document,
+                                  hash: undefined,
+                                }));
                               }
-                              // Without `hash`, core validates the documents again instead of
-                              // reusing a cached result for the documents that had that hash
-                              documentsByFilename[outputArgs.filename] = returned.documents
-                                ? returned.documents.map(document => ({
-                                    ...document,
-                                    hash: undefined,
-                                  }))
-                                : outputArgs.documents;
                             }
                           }
 

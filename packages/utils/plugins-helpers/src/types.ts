@@ -659,15 +659,13 @@ export namespace Types {
      * The schema the next stage of a `generates` array gets, as SDL.
      * Anything not in the SDL, such as `extensions` set by loaders, is not carried.
      * When several plugins return one, the plugin listed last wins.
+     * Ignored in a stage with a `preset`, which passes on the schema it got.
      */
     schema?: DocumentNode;
     /**
-     * The documents the next stage of a `generates` array gets for the file this output writes.
+     * The documents the next stage of a `generates` array gets.
      * When several plugins return them, the plugin listed last wins.
-     * An output that returns none keeps the documents it was given for its file.
-     * A next stage without a preset runs on each file with that file's documents.
-     * A next stage with a preset gets the documents of all files, deduped by `location`
-     * with a later file winning; documents without a `location` are all kept.
+     * Ignored in a stage with a `preset`, which passes on the documents it got.
      */
     documents?: Types.DocumentFile[];
   };

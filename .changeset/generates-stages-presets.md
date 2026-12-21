@@ -5,6 +5,6 @@
 
 Let each stage of a `generates` array use its own `preset` and `presetConfig`
 
-A stage without a preset runs its plugins once per file written by earlier stages, appending to each file and reading its `meta` through `pluginContext.output`. On a file an earlier preset stage wrote, it keeps the `config` and `skipDocumentsValidation` the preset set for that file, with the stage's `config` laid over that `config`. When no file exists yet, it runs once on the `generates` key, as before. A stage with a preset gets `pluginContext.output` in `buildGeneratesSection`. Only the first stage's preset runs `prepareDocuments`.
+A stage without a preset runs its plugins once on the `generates` key, also after a preset stage. It appends to that file and reads the preset's files and `meta` through `pluginContext.output`. A stage with a preset gets `pluginContext.output` in `buildGeneratesSection`.
 
-Documents are tracked per file: a stage without a preset gets each file's own documents, and a stage with a preset gets the documents of all files, deduped by `location` with a later file winning.
+Only a stage without a preset changes the schema and documents the next stage gets. A preset stage passes on the schema and documents it got, and ignores any its plugins return. Only the first stage's preset runs `prepareDocuments`.
