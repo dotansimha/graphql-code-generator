@@ -275,7 +275,10 @@ describe('`generates` stages', () => {
       pluginLoader: name => plugins[name],
       generates: {
         'out.ts': [
-          { plugins: [{ 'schema-producer': { name: 'ONE', sdl: 'type Query { added: Int }' } }] },
+          {
+            plugins: ['schema-producer'],
+            config: { name: 'ONE', sdl: 'type Query { added: Int }' },
+          },
           { plugins: ['inputs-printer'] },
         ],
       },
@@ -301,14 +304,8 @@ describe('`generates` stages', () => {
       generates: {
         'out.ts': [
           {
-            plugins: [
-              {
-                'documents-producer': {
-                  location: 'returned.graphql',
-                  operation: 'query Returned { f }',
-                },
-              },
-            ],
+            plugins: ['documents-producer'],
+            config: { location: 'returned.graphql', operation: 'query Returned { f }' },
           },
           { plugins: ['inputs-printer'] },
         ],
@@ -365,10 +362,8 @@ describe('`generates` stages', () => {
       generates: {
         'out.ts': [
           {
-            plugins: [
-              { 'schema-producer': { name: 'A', sdl: 'type Query { fromA: Int }' } },
-              { 'schema-producer': { name: 'B', sdl: 'type Query { fromB: Int }' } },
-            ],
+            plugins: ['schema-echo', 'schema-producer'],
+            config: { name: 'B', sdl: 'type Query { fromB: Int }' },
           },
           { plugins: ['inputs-printer'] },
         ],
@@ -377,7 +372,7 @@ describe('`generates` stages', () => {
 
     expect(error).toBeNull();
     expect(result[0].content).toMatchInlineSnapshot(`
-      "// SCHEMA A
+      "// SCHEMA ECHO
       // SCHEMA B
       /* INPUTS-PRINTER received schema:
       type Query {
@@ -395,7 +390,7 @@ describe('`generates` stages', () => {
       pluginLoader: name => plugins[name],
       generates: {
         'out.ts': [
-          { plugins: [{ 'documents-rewriter': { operation: 'query Q { nope }' } }] },
+          { plugins: ['documents-rewriter'], config: { operation: 'query Q { nope }' } },
           { plugins: ['inputs-printer'] },
         ],
       },
@@ -442,13 +437,10 @@ describe('`generates` stages', () => {
               'inputs-printer': plugins['@graphql-codegen/inputs-printer'],
               'documents-producer': plugins['@graphql-codegen/documents-producer'],
             },
-            plugins: [
-              { 'inputs-printer': {} },
-              { 'documents-producer': { location: `${filename}.graphql`, operation } },
-            ],
+            plugins: [{ 'inputs-printer': {} }, { 'documents-producer': {} }],
             schema: options.schema,
             documents: options.documents,
-            config: options.config,
+            config: { ...options.config, location: `${filename}.graphql`, operation },
           }),
         ),
     };
