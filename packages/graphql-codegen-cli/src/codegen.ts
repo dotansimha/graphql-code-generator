@@ -487,7 +487,7 @@ export async function executeCodegen(
                           // The options each file was last run with, e.g. the per-file `config`
                           // and `skipDocumentsValidation` a preset set for it
                           const outputArgsByFilename: {
-                            [filename: string]: Types.GenerateOptions;
+                            [filename: string]: Types.GenerateOptions | undefined;
                           } = {};
 
                           for (const stage of stages) {
@@ -592,8 +592,7 @@ export async function executeCodegen(
                                   : [filename]
                                 ).map((outputFilename): Types.GenerateOptions => {
                                   // Not set for the `generates` key on the first stage
-                                  const fileOutputArgs: Types.GenerateOptions | undefined =
-                                    outputArgsByFilename[outputFilename];
+                                  const fileOutputArgs = outputArgsByFilename[outputFilename];
                                   return {
                                     filename: outputFilename,
                                     plugins: normalizedPluginsArray,
