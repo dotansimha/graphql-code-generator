@@ -630,6 +630,79 @@ describe('`generates` stages', () => {
     `);
   });
 
+  it("keeps each file's config and skipDocumentsValidation from a preset stage in a stage without a preset", async () => {
+    // Like near-operation-file: `a.ts` gets the fragment it spreads from `b.graphql` in `externalFragments`
+    const perFilePreset: Types.OutputPreset = {
+      buildGeneratesSection: options => [
+        {
+          filename: 'a.ts',
+          pluginMap: { producer: plugins['@graphql-codegen/producer'] },
+          plugins: [{ producer: {} }],
+          schema: options.schema,
+          documents: [{ location: 'a.graphql', document: parse('query A { ...BFields }') }],
+          config: {
+            ...options.config,
+            content: '// a.ts',
+            label: 'A FILE',
+            externalFragments: [
+              {
+                importFrom: 'b.graphql',
+                node: parse('fragment BFields on Query { f }').definitions[0],
+              },
+            ],
+          },
+        },
+        {
+          filename: 'b.ts',
+          pluginMap: { producer: plugins['@graphql-codegen/producer'] },
+          plugins: [{ producer: {} }],
+          schema: options.schema,
+          documents: [{ location: 'b.graphql', document: parse('query B { unknownField }') }],
+          config: { ...options.config, content: '// b.ts', label: 'B FILE' },
+          skipDocumentsValidation: true,
+        },
+      ],
+    };
+
+    const { result, error } = await executeCodegen({
+      schema: SIMPLE_TEST_SCHEMA,
+      pluginLoader: name => plugins[name],
+      generates: {
+        'out.ts': [{ preset: perFilePreset }, { plugins: ['inputs-printer'] }],
+      },
+    });
+
+    expect(error).toBeNull();
+    // Stage 2 validates `a.ts` with its `externalFragments`, skips validating `b.ts`,
+    // and prints the `label` of each file
+    expect(result.map(({ filename, content }) => `=== ${filename}\n${content}`).join('\n\n'))
+      .toMatchInlineSnapshot(`
+        "=== b.ts
+        // b.ts
+        /* B FILE INPUTS-PRINTER received schema:
+        type Query {
+          f: String
+        }
+        documents:
+        b.graphql: query B {
+          unknownField
+        }
+        */
+
+        === a.ts
+        // a.ts
+        /* A FILE INPUTS-PRINTER received schema:
+        type Query {
+          f: String
+        }
+        documents:
+        a.graphql: query A {
+          ...BFields
+        }
+        */"
+      `);
+  });
+
   it('gives a preset stage the documents of all files of an earlier preset stage, deduped by location', async () => {
     const perFilePreset: Types.OutputPreset = {
       buildGeneratesSection: options =>

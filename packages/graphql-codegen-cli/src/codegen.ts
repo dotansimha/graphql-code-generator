@@ -484,6 +484,11 @@ export async function executeCodegen(
                           const documentsByFilename: {
                             [filename: string]: Types.DocumentFile[];
                           } = {};
+                          // The options each file was last run with, e.g. the per-file `config`
+                          // and `skipDocumentsValidation` a preset set for it
+                          const outputArgsByFilename: {
+                            [filename: string]: Types.GenerateOptions;
+                          } = {};
 
                           for (const stage of stages) {
                             const stagePreset = stage.preset
@@ -585,22 +590,29 @@ export async function executeCodegen(
                               : (pluginStageFilenames.length > 0
                                   ? pluginStageFilenames
                                   : [filename]
-                                ).map(
-                                  outputFilename =>
-                                    ({
-                                      filename: outputFilename,
-                                      plugins: normalizedPluginsArray,
-                                      schema: stageSchema,
-                                      schemaAst: stageSchemaAst,
-                                      documents:
-                                        documentsByFilename[outputFilename] || outputDocuments,
-                                      config: mergedConfig,
-                                      pluginMap,
-                                      pluginContext: stagePluginContext,
-                                      profiler: context.profiler,
-                                      documentTransforms,
-                                    }) satisfies Types.GenerateOptions,
-                                );
+                                ).map((outputFilename): Types.GenerateOptions => {
+                                  // Not set for the `generates` key on the first stage
+                                  const fileOutputArgs: Types.GenerateOptions | undefined =
+                                    outputArgsByFilename[outputFilename];
+                                  return {
+                                    filename: outputFilename,
+                                    plugins: normalizedPluginsArray,
+                                    schema: stageSchema,
+                                    schemaAst: stageSchemaAst,
+                                    documents:
+                                      documentsByFilename[outputFilename] || outputDocuments,
+                                    // The stage's `config` laid over the file's.
+                                    // For example, file `{ label: 'A', externalFragments: [BFields] }`
+                                    // and stage `{ label: 'B' }` → `{ label: 'B', externalFragments: [BFields] }`
+                                    config: { ...fileOutputArgs?.config, ...mergedConfig },
+                                    skipDocumentsValidation:
+                                      fileOutputArgs?.skipDocumentsValidation,
+                                    pluginMap,
+                                    pluginContext: stagePluginContext,
+                                    profiler: context.profiler,
+                                    documentTransforms,
+                                  };
+                                });
 
                             const process = async (
                               outputArgs: Types.GenerateOptions,
@@ -671,6 +683,7 @@ export async function executeCodegen(
                                 });
                               }
                               const outputArgs = outputs[outputIndex];
+                              outputArgsByFilename[outputArgs.filename] = outputArgs;
                               // Without `hash`, core validates the documents again instead of
                               // reusing a cached result for the documents that had that hash
                               documentsByFilename[outputArgs.filename] = returned.documents
