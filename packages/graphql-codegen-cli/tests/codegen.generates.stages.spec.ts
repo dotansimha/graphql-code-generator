@@ -39,9 +39,15 @@ const plugins: Record<string, CodegenPlugin> = {
     }),
   },
   '@graphql-codegen/documents-producer': {
-    plugin: (_schema, _documents, config) => ({
+    plugin: (_schema, documents, config) => ({
       content: '// DOCUMENTS',
-      documents: [{ location: config.location, document: parse(config.operation) }],
+      documents: [
+        ...documents,
+        ...config.documents.map(({ location, operation }) => ({
+          location,
+          document: parse(operation),
+        })),
+      ],
     }),
   },
   '@graphql-codegen/documents-rewriter': {
@@ -51,9 +57,9 @@ const plugins: Record<string, CodegenPlugin> = {
     }),
   },
   '@graphql-codegen/inputs-printer': {
-    plugin: (schema, documents) =>
+    plugin: (schema, documents, config) =>
       [
-        '/* INPUTS-PRINTER received schema:',
+        ['/*', config.label, 'INPUTS-PRINTER received schema:'].filter(Boolean).join(' '),
         printSchema(schema),
         'documents:',
         ...documents.map(file => `${file.location}: ${file.document && print(file.document)}`),
@@ -305,7 +311,12 @@ describe('`generates` stages', () => {
         'out.ts': [
           {
             plugins: ['documents-producer'],
-            config: { location: 'returned.graphql', operation: 'query Returned { f }' },
+            config: {
+              documents: [
+                { location: 'returned-1.graphql', operation: 'query ReturnedOne { f }' },
+                { location: 'returned-2.graphql', operation: 'query ReturnedTwo { f }' },
+              ],
+            },
           },
           { plugins: ['inputs-printer'] },
         ],
@@ -320,7 +331,13 @@ describe('`generates` stages', () => {
         f: String
       }
       documents:
-      returned.graphql: query Returned {
+      1814714043.graphql: query Loaded {
+        f
+      }
+      returned-1.graphql: query ReturnedOne {
+        f
+      }
+      returned-2.graphql: query ReturnedTwo {
         f
       }
       */"
@@ -442,7 +459,10 @@ describe('`generates` stages', () => {
             plugins: [{ 'inputs-printer': {} }, { 'documents-producer': {} }],
             schema: options.schema,
             documents: options.documents,
-            config: { ...options.config, location: `${filename}.graphql`, operation },
+            config: {
+              ...options.config,
+              documents: [{ location: `${filename}.graphql`, operation }],
+            },
           }),
         ),
     };
@@ -451,22 +471,25 @@ describe('`generates` stages', () => {
       schema: SIMPLE_TEST_SCHEMA,
       pluginLoader: name => plugins[name],
       generates: {
-        'out.ts': [{ preset: twoOutputsPreset }, { plugins: ['inputs-printer'] }],
+        'out.ts': [
+          { preset: twoOutputsPreset, config: { label: 'STAGE 1' } },
+          { plugins: ['inputs-printer'], config: { label: 'STAGE 2' } },
+        ],
       },
     });
 
     expect(error).toBeNull();
-    expect(result).toMatchInlineSnapshot(`
-      [
-        {
-          "content": "/* INPUTS-PRINTER received schema:
+    expect(result.map(({ filename, content }) => `=== ${filename}\n${content}`).join('\n\n'))
+      .toMatchInlineSnapshot(`
+      "=== a.ts
+      /* STAGE 1 INPUTS-PRINTER received schema:
       type Query {
         f: String
       }
       documents:
       */
       // DOCUMENTS
-      /* INPUTS-PRINTER received schema:
+      /* STAGE 2 INPUTS-PRINTER received schema:
       type Query {
         f: String
       }
@@ -475,21 +498,17 @@ describe('`generates` stages', () => {
         f
       }
       */
-      // DOCUMENTS",
-          "contentComparison": undefined,
-          "filename": "a.ts",
-          "hooks": {},
-          "overwrite": undefined,
-        },
-        {
-          "content": "/* INPUTS-PRINTER received schema:
+      // DOCUMENTS
+
+      === b.ts
+      /* STAGE 1 INPUTS-PRINTER received schema:
       type Query {
         f: String
       }
       documents:
       */
       // DOCUMENTS
-      /* INPUTS-PRINTER received schema:
+      /* STAGE 2 INPUTS-PRINTER received schema:
       type Query {
         f: String
       }
@@ -498,13 +517,7 @@ describe('`generates` stages', () => {
         f
       }
       */
-      // DOCUMENTS",
-          "contentComparison": undefined,
-          "filename": "b.ts",
-          "hooks": {},
-          "overwrite": undefined,
-        },
-      ]
+      // DOCUMENTS"
     `);
   });
 });
