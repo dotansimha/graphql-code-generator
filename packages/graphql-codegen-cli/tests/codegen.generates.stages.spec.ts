@@ -279,6 +279,36 @@ describe('`generates` stages', () => {
     expect(objectRun.result[0].content).toBe(arrayRun.result[0].content);
   });
 
+  it("gives a stage without a preset only its own config, not an earlier plugin stage's", async () => {
+    const { result, error } = await executeCodegen({
+      schema: SIMPLE_TEST_SCHEMA,
+      pluginLoader: name => plugins[name],
+      generates: {
+        'out.ts': [
+          { plugins: ['inputs-printer'], config: { label: 'STAGE 1' } },
+          // No `label`, so this stage prints none
+          { plugins: ['inputs-printer'] },
+        ],
+      },
+    });
+
+    expect(error).toBeNull();
+    expect(result[0].content).toMatchInlineSnapshot(`
+      "/* STAGE 1 INPUTS-PRINTER received schema:
+      type Query {
+        f: String
+      }
+      documents:
+      */
+      /* INPUTS-PRINTER received schema:
+      type Query {
+        f: String
+      }
+      documents:
+      */"
+    `);
+  });
+
   it('gives the next stage the schema a stage returns', async () => {
     const { result, error } = await executeCodegen({
       schema: SIMPLE_TEST_SCHEMA,

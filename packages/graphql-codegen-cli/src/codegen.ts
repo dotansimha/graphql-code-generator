@@ -484,8 +484,8 @@ export async function executeCodegen(
                           const documentsByFilename: {
                             [filename: string]: Types.DocumentFile[];
                           } = {};
-                          // The options each file was last run with, e.g. the per-file `config`
-                          // and `skipDocumentsValidation` a preset set for it
+                          // The options a preset stage last ran each of its files with, e.g. the per-file
+                          // `config` and `skipDocumentsValidation` the preset set for it
                           const outputArgsByFilename: {
                             [filename: string]: Types.GenerateOptions | undefined;
                           } = {};
@@ -591,7 +591,7 @@ export async function executeCodegen(
                                   ? pluginStageFilenames
                                   : [filename]
                                 ).map((outputFilename): Types.GenerateOptions => {
-                                  // Not set for the `generates` key on the first stage
+                                  // Not set for a file no preset stage wrote
                                   const fileOutputArgs = outputArgsByFilename[outputFilename];
                                   return {
                                     filename: outputFilename,
@@ -682,7 +682,9 @@ export async function executeCodegen(
                                 });
                               }
                               const outputArgs = outputs[outputIndex];
-                              outputArgsByFilename[outputArgs.filename] = outputArgs;
+                              if (stagePreset) {
+                                outputArgsByFilename[outputArgs.filename] = outputArgs;
+                              }
                               // Without `hash`, core validates the documents again instead of
                               // reusing a cached result for the documents that had that hash
                               documentsByFilename[outputArgs.filename] = returned.documents
