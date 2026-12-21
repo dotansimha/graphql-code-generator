@@ -39,7 +39,11 @@ const plugins: Record<string, CodegenPlugin> = {
     }),
   },
   '@graphql-codegen/documents-producer': {
-    plugin: (_schema, documents, config) => ({
+    plugin: (
+      _schema,
+      documents,
+      config: { documents: { location: string; operation: string }[] },
+    ) => ({
       content: '// DOCUMENTS',
       documents: [
         ...documents,
