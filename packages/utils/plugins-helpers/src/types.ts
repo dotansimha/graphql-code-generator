@@ -655,6 +655,17 @@ export namespace Types {
     prepend?: Array<string | null>;
     append?: Array<string | null>;
     meta?: M;
+    /**
+     * The schema the next stage of a `generates` array gets, as SDL.
+     * Anything not in the SDL, such as `extensions` set by loaders, is not carried.
+     * When several plugins return one, the plugin listed last wins.
+     */
+    schema?: DocumentNode;
+    /**
+     * The documents the next stage of a `generates` array gets.
+     * When several plugins return them, the plugin listed last wins.
+     */
+    documents?: Types.DocumentFile[];
   };
   export type PluginOutput = string | ComplexPluginOutput;
   export type HookFunction = (...args: any[]) => void | Promise<void>;
