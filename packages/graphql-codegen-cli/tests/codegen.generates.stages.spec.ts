@@ -769,6 +769,50 @@ describe('`generates` stages', () => {
       `);
   });
 
+  it('keeps the `contentComparison` a preset stage set for a file through a stage without a preset', async () => {
+    const perFilePreset: Types.OutputPreset = {
+      buildGeneratesSection: options =>
+        ['a.ts', 'b.ts'].map(
+          (filename): Types.GenerateOptions => ({
+            filename,
+            pluginMap: { producer: plugins['@graphql-codegen/producer'] },
+            plugins: [{ producer: {} }],
+            schema: options.schema,
+            documents: options.documents,
+            config: { ...options.config, content: `// ${filename}` },
+            contentComparison: filename === 'a.ts' ? 'disk' : undefined,
+          }),
+        ),
+    };
+
+    const { result, error } = await executeCodegen({
+      schema: SIMPLE_TEST_SCHEMA,
+      pluginLoader: name => plugins[name],
+      generates: {
+        'out.ts': [
+          { preset: perFilePreset },
+          { plugins: ['producer'], config: { content: '// TWO' } },
+        ],
+      },
+    });
+
+    expect(error).toBeNull();
+    // `b.ts` gets the entry's `contentComparison`, which is not set
+    expect(result.map(({ filename, contentComparison }) => ({ filename, contentComparison })))
+      .toMatchInlineSnapshot(`
+        [
+          {
+            "contentComparison": "disk",
+            "filename": "a.ts",
+          },
+          {
+            "contentComparison": undefined,
+            "filename": "b.ts",
+          },
+        ]
+      `);
+  });
+
   it('gives a preset stage the documents of all files of an earlier preset stage, deduped by location', async () => {
     const perFilePreset: Types.OutputPreset = {
       buildGeneratesSection: options =>
