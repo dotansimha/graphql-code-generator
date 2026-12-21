@@ -662,8 +662,12 @@ export namespace Types {
      */
     schema?: DocumentNode;
     /**
-     * The documents the next stage of a `generates` array gets.
+     * The documents the next stage of a `generates` array gets for the file this output writes.
      * When several plugins return them, the plugin listed last wins.
+     * An output that returns none keeps the documents it was given for its file.
+     * A next stage without a preset runs on each file with that file's documents.
+     * A next stage with a preset gets the documents of all files, deduped by `location`
+     * with a later file winning; documents without a `location` are all kept.
      */
     documents?: Types.DocumentFile[];
   };

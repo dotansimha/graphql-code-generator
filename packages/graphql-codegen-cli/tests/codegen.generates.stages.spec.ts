@@ -447,26 +447,17 @@ describe('`generates` stages', () => {
     `);
   });
 
-  it('gives the next stage the documents of the last output when a preset builds several', async () => {
-    const twoOutputsPreset: Types.OutputPreset = {
+  it('runs a stage without a preset on each file of an earlier preset stage, with its meta', async () => {
+    const twoFilesPreset: Types.OutputPreset = {
       buildGeneratesSection: options =>
-        [
-          { filename: 'a.ts', operation: 'query FromA { f }' },
-          { filename: 'b.ts', operation: 'query FromB { f }' },
-        ].map(
-          ({ filename, operation }): Types.GenerateOptions => ({
+        ['a.ts', 'b.ts'].map(
+          (filename): Types.GenerateOptions => ({
             filename,
-            pluginMap: {
-              'inputs-printer': plugins['@graphql-codegen/inputs-printer'],
-              'documents-producer': plugins['@graphql-codegen/documents-producer'],
-            },
-            plugins: [{ 'inputs-printer': {} }, { 'documents-producer': {} }],
+            pluginMap: { producer: plugins['@graphql-codegen/producer'] },
+            plugins: [{ producer: {} }],
             schema: options.schema,
             documents: options.documents,
-            config: {
-              ...options.config,
-              documents: [{ location: `${filename}.graphql`, operation }],
-            },
+            config: { ...options.config, content: `// ${filename}`, meta: { [filename]: true } },
           }),
         ),
     };
@@ -475,8 +466,120 @@ describe('`generates` stages', () => {
       schema: SIMPLE_TEST_SCHEMA,
       pluginLoader: name => plugins[name],
       generates: {
+        'out.ts': [{ preset: twoFilesPreset }, { plugins: ['consumer'] }],
+      },
+    });
+
+    expect(error).toBeNull();
+    // `out.ts` is not written: the second stage runs on the preset's files only,
+    // and does not run through the first stage's preset
+    expect(result.map(({ filename, content }) => `=== ${filename}\n${content}`).join('\n\n'))
+      .toMatchInlineSnapshot(`
+      "=== a.ts
+      // a.ts
+      /* CONSUMER received pluginContext.output: {
+        "files": {
+          "a.ts": {
+            "prepend": [],
+            "content": "// a.ts",
+            "append": []
+          },
+          "b.ts": {
+            "prepend": [],
+            "content": "// b.ts",
+            "append": []
+          }
+        },
+        "meta": {
+          "a.ts": true,
+          "b.ts": true
+        }
+      } */
+
+      === b.ts
+      // b.ts
+      /* CONSUMER received pluginContext.output: {
+        "files": {
+          "a.ts": {
+            "prepend": [],
+            "content": "// a.ts",
+            "append": []
+          },
+          "b.ts": {
+            "prepend": [],
+            "content": "// b.ts",
+            "append": []
+          }
+        },
+        "meta": {
+          "a.ts": true,
+          "b.ts": true
+        }
+      } */"
+    `);
+  });
+
+  it('lets a preset stage read `output` in buildGeneratesSection', async () => {
+    const outputReaderPreset: Types.OutputPreset = {
+      buildGeneratesSection: options => [
+        {
+          filename: 'out.ts',
+          pluginMap: { producer: plugins['@graphql-codegen/producer'] },
+          plugins: [{ producer: {} }],
+          schema: options.schema,
+          documents: options.documents,
+          config: {
+            ...options.config,
+            content: `// PRESET read: ${JSON.stringify(options.pluginContext?.output)}`,
+          },
+        },
+      ],
+    };
+
+    const { result, error } = await executeCodegen({
+      schema: SIMPLE_TEST_SCHEMA,
+      pluginLoader: name => plugins[name],
+      generates: {
         'out.ts': [
-          { preset: twoOutputsPreset, config: { label: 'STAGE 1' } },
+          { plugins: ['producer'], config: { content: '// ONE', meta: { a: 1 } } },
+          { preset: outputReaderPreset },
+        ],
+      },
+    });
+
+    expect(error).toBeNull();
+    expect(result[0].content).toMatchInlineSnapshot(`
+      "// ONE
+      // PRESET read: {"files":{"out.ts":{"prepend":[],"content":"// ONE","append":[]}},"meta":{"a":1}}"
+    `);
+  });
+
+  it("gives a stage without a preset each file's own documents after a preset stage", async () => {
+    // Like near-operation-file: each file gets the documents of its own operation file
+    const perFilePreset: Types.OutputPreset = {
+      buildGeneratesSection: options =>
+        [
+          { filename: 'a.ts', location: 'a.graphql', operation: 'query A { f }' },
+          { filename: 'b.ts', location: 'b.graphql', operation: 'query B { f }' },
+        ].map(
+          ({ filename, location, operation }): Types.GenerateOptions => ({
+            filename,
+            pluginMap: { 'inputs-printer': plugins['@graphql-codegen/inputs-printer'] },
+            plugins: [{ 'inputs-printer': {} }],
+            schema: options.schema,
+            documents: [{ location, document: parse(operation) }],
+            config: options.config,
+          }),
+        ),
+    };
+
+    const { result, error } = await executeCodegen({
+      schema: SIMPLE_TEST_SCHEMA,
+      documents: 'query Loaded { f }',
+      pluginLoader: name => plugins[name],
+      generates: {
+        'out.ts': [
+          { preset: perFilePreset, config: { label: 'STAGE 1' } },
           { plugins: ['inputs-printer'], config: { label: 'STAGE 2' } },
         ],
       },
@@ -491,18 +594,19 @@ describe('`generates` stages', () => {
         f: String
       }
       documents:
+      a.graphql: query A {
+        f
+      }
       */
-      // DOCUMENTS
       /* STAGE 2 INPUTS-PRINTER received schema:
       type Query {
         f: String
       }
       documents:
-      b.ts.graphql: query FromB {
+      a.graphql: query A {
         f
       }
       */
-      // DOCUMENTS
 
       === b.ts
       /* STAGE 1 INPUTS-PRINTER received schema:
@@ -510,18 +614,106 @@ describe('`generates` stages', () => {
         f: String
       }
       documents:
+      b.graphql: query B {
+        f
+      }
       */
-      // DOCUMENTS
       /* STAGE 2 INPUTS-PRINTER received schema:
       type Query {
         f: String
       }
       documents:
-      b.ts.graphql: query FromB {
+      b.graphql: query B {
         f
       }
-      */
-      // DOCUMENTS"
+      */"
+    `);
+  });
+
+  it('gives a preset stage the documents of all files of an earlier preset stage, deduped by location', async () => {
+    const perFilePreset: Types.OutputPreset = {
+      buildGeneratesSection: options =>
+        [
+          {
+            filename: 'a.ts',
+            documents: [
+              { location: 'shared.graphql', document: parse('query SharedFromA { f }') },
+              { location: 'a.graphql', document: parse('query A { f }') },
+              { document: parse('query NoLocationA { f }') },
+            ],
+          },
+          {
+            filename: 'b.ts',
+            documents: [
+              { location: 'shared.graphql', document: parse('query SharedFromB { f }') },
+              { location: 'b.graphql', document: parse('query B { f }') },
+              { document: parse('query NoLocationB { f }') },
+            ],
+          },
+        ].map(
+          ({ filename, documents }): Types.GenerateOptions => ({
+            filename,
+            pluginMap: { producer: plugins['@graphql-codegen/producer'] },
+            plugins: [{ producer: {} }],
+            schema: options.schema,
+            documents,
+            config: { ...options.config, content: `// ${filename}` },
+          }),
+        ),
+    };
+    const singleFilePreset: Types.OutputPreset = {
+      buildGeneratesSection: options => [
+        {
+          filename: 'all.ts',
+          pluginMap: { 'inputs-printer': plugins['@graphql-codegen/inputs-printer'] },
+          plugins: [{ 'inputs-printer': {} }],
+          schema: options.schema,
+          documents: options.documents,
+          config: options.config,
+        },
+      ],
+    };
+
+    const { result, error } = await executeCodegen({
+      schema: SIMPLE_TEST_SCHEMA,
+      pluginLoader: name => plugins[name],
+      generates: {
+        'out.ts': [{ preset: perFilePreset }, { preset: singleFilePreset }],
+      },
+    });
+
+    expect(error).toBeNull();
+    // `shared.graphql` keeps its first position with the document of `b.ts`, the later file
+    expect(result.map(({ filename, content }) => `=== ${filename}\n${content}`).join('\n\n'))
+      .toMatchInlineSnapshot(`
+      "=== a.ts
+      // a.ts
+
+      === b.ts
+      // b.ts
+
+      === all.ts
+      /* INPUTS-PRINTER received schema:
+      type Query {
+        f: String
+      }
+      documents:
+      shared.graphql: query SharedFromB {
+        f
+      }
+      a.graphql: query A {
+        f
+      }
+      undefined: query NoLocationA {
+        f
+      }
+      b.graphql: query B {
+        f
+      }
+      undefined: query NoLocationB {
+        f
+      }
+      */"
     `);
   });
 });
