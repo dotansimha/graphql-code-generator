@@ -632,7 +632,7 @@ describe('`generates` stages', () => {
 
   it("gives a stage without a preset the documents a preset stage's file returns, or else the documents the preset gave it", async () => {
     const perFilePreset: Types.OutputPreset = {
-      buildGeneratesSection: options => [
+      buildGeneratesSection: (options): Types.GenerateOptions[] => [
         {
           filename: 'a.ts',
           pluginMap: { 'documents-producer': plugins['@graphql-codegen/documents-producer'] },
