@@ -412,7 +412,9 @@ describe('`generates` stages', () => {
       },
     });
 
+    // The `@auth` case is checked by `error` being `null`
     expect(error).toBeNull();
+    // `printSchema` does not print directives applied to fields, so `f` shows without `@auth`
     expect(result[0].content).toMatchInlineSnapshot(`
       "// SCHEMA ECHO
       /* INPUTS-PRINTER received schema:
