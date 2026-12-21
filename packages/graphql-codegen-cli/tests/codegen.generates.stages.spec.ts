@@ -630,6 +630,72 @@ describe('`generates` stages', () => {
     `);
   });
 
+  it("gives a stage without a preset the documents a preset stage's file returns, or else the documents the preset gave it", async () => {
+    const perFilePreset: Types.OutputPreset = {
+      buildGeneratesSection: options => [
+        {
+          filename: 'a.ts',
+          pluginMap: { 'documents-producer': plugins['@graphql-codegen/documents-producer'] },
+          plugins: [{ 'documents-producer': {} }],
+          schema: options.schema,
+          documents: [{ location: 'a.graphql', document: parse('query A { f }') }],
+          config: {
+            ...options.config,
+            documents: [{ location: 'returned.graphql', operation: 'query Returned { f }' }],
+          },
+        },
+        {
+          filename: 'b.ts',
+          pluginMap: { producer: plugins['@graphql-codegen/producer'] },
+          plugins: [{ producer: {} }],
+          schema: options.schema,
+          documents: [{ location: 'b.graphql', document: parse('query B { f }') }],
+          config: { ...options.config, content: '// b.ts' },
+        },
+      ],
+    };
+
+    const { result, error } = await executeCodegen({
+      schema: SIMPLE_TEST_SCHEMA,
+      documents: 'query Loaded { f }',
+      pluginLoader: name => plugins[name],
+      generates: {
+        'out.ts': [{ preset: perFilePreset }, { plugins: ['inputs-printer'] }],
+      },
+    });
+
+    expect(error).toBeNull();
+    expect(result.map(({ filename, content }) => `=== ${filename}\n${content}`).join('\n\n'))
+      .toMatchInlineSnapshot(`
+        "=== a.ts
+        // DOCUMENTS
+        /* INPUTS-PRINTER received schema:
+        type Query {
+          f: String
+        }
+        documents:
+        a.graphql: query A {
+          f
+        }
+        returned.graphql: query Returned {
+          f
+        }
+        */
+
+        === b.ts
+        // b.ts
+        /* INPUTS-PRINTER received schema:
+        type Query {
+          f: String
+        }
+        documents:
+        b.graphql: query B {
+          f
+        }
+        */"
+      `);
+  });
+
   it("keeps each file's config and skipDocumentsValidation from a preset stage in a stage without a preset", async () => {
     // Like near-operation-file: `a.ts` gets the fragment it spreads from `b.graphql` in `externalFragments`
     const perFilePreset: Types.OutputPreset = {
