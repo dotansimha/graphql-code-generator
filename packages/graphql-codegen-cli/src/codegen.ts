@@ -588,6 +588,23 @@ export async function executeCodegen(
                                 importExtension,
                                 cache,
                                 onOutputFileParts: ({ parts }) => {
+                                  // A key ending in `/` is a folder, so there is no file for the content of
+                                  // a stage without a preset
+                                  if (!stagePreset && filename.endsWith('/')) {
+                                    if (
+                                      parts.content ||
+                                      parts.prepend.length > 0 ||
+                                      parts.append.length > 0
+                                    ) {
+                                      throw new Error(
+                                        `Invalid Codegen Configuration! \n
+        The "generates" key "${filename}" is a folder, but a stage without a "preset" returned content for it.
+        Use a file as the key, add a "preset", or return an object without "content", "prepend" and "append" from the plugin.`,
+                                      );
+                                    }
+                                    return;
+                                  }
+
                                   const fileParts = filePartsByFilename[outputArgs.filename] || {
                                     prepend: [],
                                     content: '',
