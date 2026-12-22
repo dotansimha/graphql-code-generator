@@ -1,0 +1,210 @@
+---
+description:
+  Run plugins and presets one after another on the same output, and pass the schema, documents and
+  metadata from one stage to the next.
+title: Sequential Stages
+---
+
+Stages let a later step build on what an earlier step produced: the content it wrote, the metadata
+it collected, or a schema or documents it changed. The plugins in one `plugins` list cannot do this,
+because they all receive the same input.
+
+<Callout type="warning">This feature is experimental and can change.</Callout>
+
+## Config shape
+
+Set a `generates` entry to an array. Each element is a stage, and stages run in the listed order.
+
+```ts title="codegen.ts"
+import type { CodegenConfig } from '@graphql-codegen/cli'
+
+const config: CodegenConfig = {
+  schema: './schema.graphql',
+  generates: {
+    './enums.generated.ts': [
+      { plugins: ['./enum-types-plugin.cjs'] },
+      { plugins: ['./enum-values-plugin.cjs'] }
+    ]
+  }
+}
+
+export default config
+```
+
+- Each stage needs a `preset` or a non-empty `plugins` list.
+- Each stage has its own `plugins`, `preset`, `presetConfig`, `config` and `documentTransforms`. A
+  stage does not inherit them from another stage. The root `config` applies to every stage.
+- Only the first element can set `schema`, `documents`, `externalDocuments`, `hooks`, `overwrite`,
+  `contentComparison` and `watchPattern`. They apply to the whole entry. A later element that sets
+  one of them fails with an `Invalid Codegen Configuration` error.
+
+A plain object and a single-element array are one stage.
+
+## Example
+
+Stage 1 prints a type per enum and returns the enum names as `meta`:
+
+```js title="enum-types-plugin.cjs"
+const { isEnumType } = require('graphql')
+
+exports.plugin = schema => {
+  const enumTypes = Object.values(schema.getTypeMap()).filter(
+    type => isEnumType(type) && !type.name.startsWith('__')
+  )
+
+  return {
+    content: enumTypes
+      .map(enumType => {
+        const values = enumType.getValues().map(value => `'${value.name}'`)
+        return `export type ${enumType.name} = ${values.join(' | ')};`
+      })
+      .join('\n'),
+    meta: { enumNames: enumTypes.map(enumType => enumType.name) }
+  }
+}
+```
+
+Stage 2 reads that `meta` and appends a list of values per enum:
+
+```js title="enum-values-plugin.cjs"
+exports.plugin = (schema, documents, config, info) => {
+  const lines = info.pluginContext.output.meta.enumNames.map(enumName => {
+    const values = schema
+      .getType(enumName)
+      .getValues()
+      .map(value => `'${value.name}'`)
+    return `export const ${enumName}Values: ${enumName}[] = [${values.join(', ')}];`
+  })
+
+  // The trailing newline ends the file, since this is the last stage
+  return `${lines.join('\n')}\n`
+}
+```
+
+With this schema:
+
+```graphql title="schema.graphql"
+type Query {
+  me: User
+}
+
+type User {
+  id: ID!
+  role: Role!
+  status: Status!
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+}
+
+enum Status {
+  ACTIVE
+  INVITED
+  DISABLED
+}
+```
+
+the output is:
+
+```txt title="enums.generated.ts"
+export type Role = 'ADMIN' | 'MEMBER';
+export type Status = 'ACTIVE' | 'DISABLED' | 'INVITED';
+export const RoleValues: Role[] = ['ADMIN', 'MEMBER'];
+export const StatusValues: Status[] = ['ACTIVE', 'DISABLED', 'INVITED'];
+```
+
+The runnable version is in
+[`dev-test/generates-stages`](https://github.com/dotansimha/graphql-code-generator/tree/master/dev-test/generates-stages).
+
+## Reading earlier output
+
+Plugins and presets receive `pluginContext.output`, which holds what earlier stages produced. In a
+plugin, read it from `info.pluginContext.output`. A preset reads `options.pluginContext.output` in
+`buildGeneratesSection`.
+
+- `files`: the parts of each file, keyed by filename, as `{ prepend, content, append }`.
+- `meta`: the `meta` that plugins returned. When two plugins return the same key, the later one
+  wins: a later stage over an earlier stage, and within one file of a stage, the plugin listed
+  later. Between the files of a preset stage, the order is not guaranteed.
+
+The first stage, including a single-stage entry, receives `{ files: {}, meta: {} }`.
+
+## How the file is assembled
+
+Each file is written once, after the last stage, in this order:
+
+1. The `prepend` lines of all stages, deduplicated and grouped: comments, `package` lines, `import`
+   lines, then the rest. A later stage's line can therefore end up above an earlier stage's line.
+2. The `content` of each stage, in stage order.
+3. The `append` lines of all stages, deduplicated.
+
+Stages can only append. A stage cannot rewrite or remove content from an earlier stage, and changing
+`pluginContext.output.files` does not change the file.
+
+## Passing the schema and documents on
+
+A plugin can return `schema` (a `DocumentNode`) or `documents` (a list of document files) next to
+`content`. The next stage receives the returned value in place of the one the current stage
+received.
+
+```js title="add-field-plugin.cjs"
+const { concatAST, parse } = require('graphql')
+const { getCachedDocumentNodeFromSchema } = require('@graphql-codegen/plugin-helpers')
+
+exports.plugin = schema => ({
+  content: '',
+  schema: concatAST([
+    getCachedDocumentNodeFromSchema(schema),
+    parse('extend type Query { version: String }')
+  ])
+})
+```
+
+- A stage that returns neither passes both on unchanged.
+- Within a stage, when several plugins return one, the plugin listed last wins.
+- A returned schema carries only what the SDL (schema definition language) expresses. Anything else,
+  such as `extensions` that a loader set, is lost.
+- `documentTransforms` and a plugin's `addToSchema` apply to their own stage only.
+- Every stage validates the documents against the schema it received. A document that uses a field
+  which stage 1 adds to the schema therefore fails in stage 1, unless stage 1 sets
+  `config: { skipDocumentsValidation: { skipValidationAgainstSchema: true } }`.
+
+## Presets as stages
+
+Each stage can use its own `preset`.
+
+```ts title="codegen.ts"
+import type { CodegenConfig } from '@graphql-codegen/cli'
+
+const config: CodegenConfig = {
+  schema: './schema.graphql',
+  documents: ['src/**/*.ts', '!src/gql/**'],
+  generates: {
+    './src/gql/': [{ preset: './my-preset.cjs' }, { preset: 'client' }]
+  }
+}
+
+export default config
+```
+
+- Only the first stage's preset runs `prepareDocuments`. A later client preset therefore does not
+  exclude its own output folder from `documents`; exclude it yourself, as above.
+- A preset stage passes on the schema and documents it received. It ignores any `schema` or
+  `documents` that its plugins return. A plugin stage between two preset stages hands its changes to
+  the second preset.
+- A stage without a preset runs once, on the `generates` key, even after a preset stage. It never
+  runs on the preset's other files, but it can read them and their `meta` through
+  `pluginContext.output`.
+- To append to a file that a preset writes, use that file's path as the `generates` key. A stage
+  without a preset does not work when the key is a folder, which some presets require, such as the
+  client preset.
+- When a plugin stage appends to a file that a preset wrote, the file keeps the `contentComparison`
+  that the preset set.
+
+## Watch mode
+
+[Watch mode](/docs/getting-started/development-workflow#watch-mode) reads `schema`, `documents` and
+`watchPattern` from the first element of the array, and `schema`, `documents` and `watch` from the
+root config.

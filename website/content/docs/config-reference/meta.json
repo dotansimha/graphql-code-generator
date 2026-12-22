@@ -1,6 +1,7 @@
 {
   "pages": [
     "codegen-config",
+    "generates-stages",
     "schema-field",
     "documents-field",
     "config-field",
