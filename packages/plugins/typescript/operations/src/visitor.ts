@@ -6,7 +6,6 @@ import {
   GraphQLScalarType,
   InputObjectTypeDefinitionNode,
   InputValueDefinitionNode,
-  isEnumType,
   isIntrospectionType,
   Kind,
   TypeInfo,
@@ -33,6 +32,7 @@ import {
   getEnumsImports,
   getNodeComment,
   getOneOfInputDeclarationKind,
+  getSchemaEnumNames,
   indent,
   isNativeNamedType,
   isOneOfInputObjectType,
@@ -241,9 +241,7 @@ export class TypeScriptDocumentsVisitor extends BaseDocumentsVisitor<
       ),
     );
 
-    const enumsNames = Object.keys(schema.getTypeMap()).filter(typeName =>
-      isEnumType(schema.getType(typeName)),
-    );
+    const enumsNames = getSchemaEnumNames(schema);
     this.setVariablesTransformer(
       new TypeScriptOperationVariablesToObject(
         {
