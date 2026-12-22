@@ -123,6 +123,26 @@ describe('codegen output hooks', () => {
     expect(receivedParts).toEqual([]);
   });
 
+  it('calls onOutputFileParts when only some plugins return an object without content', async () => {
+    const receivedParts: Types.OutputFileParts[] = [];
+
+    await codegen({
+      ...baseOptions,
+      plugins: [{ schemaOnly: {} }, { plain: {} }],
+      pluginMap: {
+        ...baseOptions.pluginMap,
+        schemaOnly: {
+          plugin: () => ({ schema }),
+        },
+      },
+      onOutputFileParts: ({ parts }) => {
+        receivedParts.push(parts);
+      },
+    });
+
+    expect(receivedParts).toEqual([{ prepend: [], content: 'const plain = 2;', append: [] }]);
+  });
+
   it.each([
     { name: 'an empty string', output: '' },
     { name: 'empty content', output: { content: '' } },
