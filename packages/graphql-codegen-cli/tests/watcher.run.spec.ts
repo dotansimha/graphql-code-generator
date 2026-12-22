@@ -243,6 +243,43 @@ describe('Watch runs - overwrite.removeStaleFiles', () => {
     await waitForNextEvent();
   });
 
+  test('writes a removed file again when its plugin returns the same content after returning `{}`', async () => {
+    const { testDir, schemaFile } = setupTestFiles();
+    const schemaWithField = 'type Query { field: String }';
+    writeFileSync(schemaFile.absolute, schemaWithField);
+    await waitForNextEvent();
+
+    const outputFile = path.join(testDir, 'out.ts');
+
+    const { runningWatcher, stopWatching } = await runWatchAndGetStopWatching({
+      filepath: path.join(testDir, 'codegen.ts'),
+      config: {
+        schema: schemaFile.relative,
+        watch: true,
+        pluginLoader: () => ({
+          plugin: schema => (schema.getQueryType()?.getFields().field ? '// FIELD' : {}),
+        }),
+        generates: {
+          [outputFile]: { plugins: ['field-only'] },
+        },
+      },
+    });
+    expect(readFileSync(outputFile, 'utf-8')).toBe('// FIELD');
+
+    writeFileSync(schemaFile.absolute, 'type Query { other: String }');
+    await waitForNextEvent();
+    expect(existsSync(outputFile)).toBe(false);
+
+    writeFileSync(schemaFile.absolute, schemaWithField);
+    await waitForNextEvent();
+    expect(existsSync(outputFile)).toBe(true);
+    expect(readFileSync(outputFile, 'utf-8')).toBe('// FIELD');
+
+    await stopWatching();
+    await runningWatcher;
+    await waitForNextEvent();
+  });
+
   test('keeps a stale generated file on rebuild when overwrite.removeStaleFiles=false', async () => {
     const { testDir, schemaFile, documentFile } = setupTestFiles();
     writeFileSync(
