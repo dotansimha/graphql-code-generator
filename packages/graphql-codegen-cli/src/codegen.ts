@@ -22,6 +22,7 @@ import { isESMModule } from './isESMModule.js';
 import { getPluginByName } from './plugins.js';
 import { getPresetByName } from './presets.js';
 import { debugLog, printLogs } from './utils/debugging.js';
+import { ErrorsOnlyRenderer } from './utils/errors-only-renderer.js';
 import { getLogger } from './utils/logger.js';
 
 const makeDefaultLoader = (from: string) => {
@@ -215,7 +216,7 @@ export async function executeCodegen(
 
   const isTest = process.env.NODE_ENV === 'test';
 
-  const tasks = new Listr<Ctx, 'default' | 'verbose'>(
+  const tasks = new Listr<Ctx, 'default' | 'verbose' | typeof ErrorsOnlyRenderer>(
     [
       {
         title: 'Parse Configuration',
@@ -590,7 +591,7 @@ export async function executeCodegen(
         formatOutput: 'wrap',
         removeEmptyLines: false,
       },
-      renderer: config.verbose ? 'verbose' : 'default',
+      renderer: config.verbose ? 'verbose' : config.errorsOnly ? ErrorsOnlyRenderer : 'default',
       ctx: { errors: [] },
       silentRendererCondition: isTest || config.silent,
       exitOnError: true,
