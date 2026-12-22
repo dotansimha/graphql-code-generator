@@ -242,7 +242,8 @@ export async function executeCodegen(
         task: (ctx, task) => {
           const generateTasks: ListrTask<Ctx>[] = Object.keys(generates).map(filename => {
             const stages = generates[filename];
-            // The first stage holds the settings of the whole entry: schema, documents, preset, hooks, ...
+            // The first stage holds the settings of the whole entry: schema, documents, hooks, ...,
+            // and the preset whose `prepareDocuments` runs
             const [outputConfig] = stages;
             const hooks = outputConfig.hooks || {};
 
@@ -482,6 +483,15 @@ export async function executeCodegen(
                           let stageDocuments = outputDocuments;
 
                           for (const stage of stages) {
+                            const stagePreset = stage.preset
+                              ? typeof stage.preset === 'string'
+                                ? await getPresetByName(
+                                    stage.preset,
+                                    makeDefaultLoader(context.cwd),
+                                  )
+                                : stage.preset
+                              : null;
+
                             const normalizedPluginsArray = normalizeConfig(stage.plugins);
 
                             const pluginPackages = await Promise.all(
@@ -532,12 +542,13 @@ export async function executeCodegen(
                                 )
                               : [];
 
-                            const outputs: Types.GenerateOptions[] = preset
+                            // A stage without a preset runs once, on the `generates` key
+                            const outputs: Types.GenerateOptions[] = stagePreset
                               ? await context.profiler.run(
                                   async () =>
-                                    preset.buildGeneratesSection({
+                                    stagePreset.buildGeneratesSection({
                                       baseOutputDir: filename,
-                                      presetConfig: outputConfig.presetConfig || {},
+                                      presetConfig: stage.presetConfig || {},
                                       plugins: normalizedPluginsArray,
                                       schema: stageSchema,
                                       schemaAst: stageSchemaAst,
@@ -602,18 +613,30 @@ export async function executeCodegen(
                                   if (isComplexPluginOutput(output) && output.meta) {
                                     Object.assign(stageOutput.meta, output.meta);
                                   }
-                                  if (isComplexPluginOutput(output) && output.schema) {
+                                  // A preset stage passes the schema and documents on as they are
+                                  if (
+                                    !stagePreset &&
+                                    isComplexPluginOutput(output) &&
+                                    output.schema
+                                  ) {
                                     returned.schema = output.schema;
                                   }
-                                  if (isComplexPluginOutput(output) && output.documents) {
+                                  if (
+                                    !stagePreset &&
+                                    isComplexPluginOutput(output) &&
+                                    output.documents
+                                  ) {
                                     returned.documents = output.documents;
                                   }
                                 },
                               });
                               // A preset sets `outputArgs` per output via `buildGeneratesSection`.
-                              // Fall back to `outputConfig` so the entry's setting applies otherwise.
+                              // Fall back to what an earlier stage set for the file, then to `outputConfig`
+                              // so the entry's setting applies otherwise.
                               contentComparisonByFilename[outputArgs.filename] =
-                                outputArgs.contentComparison ?? outputConfig.contentComparison;
+                                outputArgs.contentComparison ??
+                                contentComparisonByFilename[outputArgs.filename] ??
+                                outputConfig.contentComparison;
                               return returned;
                             };
 
