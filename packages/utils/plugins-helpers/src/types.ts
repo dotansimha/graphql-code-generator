@@ -42,7 +42,40 @@ export namespace Types {
      * to decide whether the write can be skipped. See {@link Types.ContentComparison}.
      */
     contentComparison?: Types.ContentComparison;
+    /**
+     * @description Called with each plugin's raw output once all plugins ran, in the order the plugins are listed.
+     * Plugins still run concurrently; only the calls wait.
+     * `output` is a copy of what the plugin returned, so a `meta` on a {@link Types.ComplexPluginOutput} is visible
+     * and changing `output` does not change the content `codegen()` returns.
+     */
+    onPluginOutput?: (params: { pluginName: string; output: Types.PluginOutput }) => void;
+    /**
+     * @description Called once all plugins ran, with a copy of the parts the returned content is joined from.
+     */
+    onOutputFileParts?: (params: { parts: Types.OutputFileParts }) => void;
   }
+
+  /**
+   * @description The parts of one generated file:
+   * - `prepend`: the plugins' `prepend` lines, deduped and sorted
+   * - `content`: the plugins' non-empty content in listed order, joined with `\n`
+   * - `append`: the plugins' `append` lines, deduped
+   */
+  export type OutputFileParts = {
+    prepend: string[];
+    content: string;
+    append: string[];
+  };
+
+  /**
+   * @description What one stage of a `generates` entry hands to the next:
+   * - `files`: the parts of each generated file, keyed by filename
+   * - `meta`: the `meta` the plugins returned, kept separate from `files`
+   */
+  export type StageOutput = {
+    files: { [filename: string]: Types.OutputFileParts };
+    meta: { [key: string]: unknown };
+  };
 
   export type FileOutput = {
     filename: string;
@@ -622,6 +655,19 @@ export namespace Types {
     prepend?: Array<string | null>;
     append?: Array<string | null>;
     meta?: M;
+    /**
+     * The schema the next stage of a `generates` array gets, as SDL.
+     * Anything not in the SDL, such as `extensions` set by loaders, is not carried.
+     * When several plugins return one, the plugin listed last wins.
+     * Ignored in a stage with a `preset`, which passes on the schema it got.
+     */
+    schema?: DocumentNode;
+    /**
+     * The documents the next stage of a `generates` array gets.
+     * When several plugins return them, the plugin listed last wins.
+     * Ignored in a stage with a `preset`, which passes on the documents it got.
+     */
+    documents?: Types.DocumentFile[];
   };
   export type PluginOutput = string | ComplexPluginOutput;
   export type HookFunction = (...args: any[]) => void | Promise<void>;
