@@ -65,6 +65,9 @@ Here are the supported options that you can define in the config file (see
     plugins is available [here](/plugins). You can also point to a custom plugin in a local file
     (see [Custom Plugins](/docs/custom-codegen))
 
+    To run plugins or presets one after another on the same output, set the output to an array of
+    [stages](./generates-stages) (experimental)
+
   - **`generates.preset`** - A list of presets to use for the output. Presets are a way to
     dynamically create the list of output files based on the input schema.
     [`near-operation-file-preset`](/plugins/near-operation-file-preset) is a good example

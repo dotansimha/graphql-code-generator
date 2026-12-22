@@ -201,6 +201,15 @@ importers:
         specifier: workspace:*
         version: link:../../packages/plugins/typescript/resolvers/dist
 
+  dev-test/generates-stages:
+    devDependencies:
+      '@graphql-codegen/cli':
+        specifier: workspace:*
+        version: link:../../packages/graphql-codegen-cli/dist
+      graphql:
+        specifier: 17.0.2
+        version: 17.0.2
+
   dev-test/graphql-config:
     devDependencies:
       '@graphql-codegen/cli':
@@ -6972,6 +6981,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@7.1.7:
     resolution: {integrity: sha512-OvD9ENzPLbegENnYP5UUfJIirTg4+XwMWGaQfQTY0JenxNvvIKP3U3/tAQSPIu/lHxXYSZmpXlUHeqAIdKzBLQ==}

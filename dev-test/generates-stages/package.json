@@ -1,0 +1,18 @@
+{
+  "name": "dev-test-generates-stages",
+  "version": "0.0.1",
+  "description": "Example of sequential `generates` stages",
+  "private": true,
+  "scripts": {
+    "generate": "pnpm generate:esm",
+    "generate:cjs": "node ../../packages/graphql-codegen-cli/dist/cjs/bin.js --config codegen.ts",
+    "generate:esm": "node ../../packages/graphql-codegen-cli/dist/esm/bin.js --config codegen.ts",
+    "watch": "pnpm watch:esm",
+    "watch:cjs": "pnpm generate:cjs --watch",
+    "watch:esm": "pnpm generate:esm --watch"
+  },
+  "devDependencies": {
+    "@graphql-codegen/cli": "workspace:*",
+    "graphql": "17.0.2"
+  }
+}
