@@ -14,7 +14,7 @@ import {
   NoTypeDefinitionsFound,
   UnnormalizedTypeDefPointer,
 } from '@graphql-tools/load';
-import { LoadFromUrlOptions, UrlLoader } from '@graphql-tools/url-loader';
+import { UrlLoader } from '@graphql-tools/url-loader';
 import { version } from './version.js';
 
 export const defaultSchemaLoadOptions = {
@@ -31,24 +31,6 @@ export const defaultDocumentsLoadOptions = {
 
 const userAgent = `graphql-codegen/${version}`;
 
-function withUserAgent(options: LoadFromUrlOptions): LoadFromUrlOptions {
-  const headers = options?.headers ?? {};
-  if (Object.keys(headers).some(name => name.toLowerCase() === 'user-agent')) {
-    return options;
-  }
-  return { ...options, headers: { 'user-agent': userAgent, ...headers } };
-}
-
-class CodegenUrlLoader extends UrlLoader {
-  override load(pointer: string, options: LoadFromUrlOptions) {
-    return super.load(pointer, withUserAgent(options));
-  }
-
-  override loadSync(pointer: string, options: LoadFromUrlOptions) {
-    return super.loadSync(pointer, withUserAgent(options));
-  }
-}
-
 export async function loadSchema(
   schemaPointers: UnnormalizedTypeDefPointer | UnnormalizedTypeDefPointer[],
   config: Types.Config,
@@ -60,7 +42,7 @@ export async function loadSchema(
       new GithubLoader(),
       new GraphQLFileLoader(),
       new JsonFileLoader(),
-      new CodegenUrlLoader(),
+      new UrlLoader({ headers: { 'user-agent': userAgent } }),
       new ApolloEngineLoader(),
     ];
 
