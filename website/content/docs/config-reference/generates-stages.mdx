@@ -126,7 +126,8 @@ plugin, read it from `info.pluginContext.output`. A preset reads `options.plugin
 
 - `files`: the parts of each file, keyed by filename, as `{ prepend, content, append }`.
 - `meta`: the `meta` that plugins returned. When two plugins return the same key, the later one
-  wins: a later stage over an earlier stage, and within a stage, the plugin listed later.
+  wins: a later stage over an earlier stage, and within one file of a stage, the plugin listed
+  later. Between the files of a preset stage, the order is not guaranteed.
 
 The first stage, including a single-stage entry, receives `{ files: {}, meta: {} }`.
 
@@ -134,7 +135,8 @@ The first stage, including a single-stage entry, receives `{ files: {}, meta: {}
 
 Each file is written once, after the last stage, in this order:
 
-1. The `prepend` lines of all stages, deduplicated and sorted together.
+1. The `prepend` lines of all stages, deduplicated and grouped: comments, `package` lines, `import`
+   lines, then the rest. A later stage's line can therefore end up above an earlier stage's line.
 2. The `content` of each stage, in stage order.
 3. The `append` lines of all stages, deduplicated.
 
@@ -148,11 +150,15 @@ A plugin can return `schema` (a `DocumentNode`) or `documents` (a list of docume
 received.
 
 ```js title="add-field-plugin.cjs"
-const { parse, printSchema } = require('graphql')
+const { concatAST, parse } = require('graphql')
+const { getCachedDocumentNodeFromSchema } = require('@graphql-codegen/plugin-helpers')
 
 exports.plugin = schema => ({
   content: '',
-  schema: parse(`${printSchema(schema)}\nextend type Query { version: String }`)
+  schema: concatAST([
+    getCachedDocumentNodeFromSchema(schema),
+    parse('extend type Query { version: String }')
+  ])
 })
 ```
 
@@ -162,7 +168,8 @@ exports.plugin = schema => ({
   such as `extensions` that a loader set, is lost.
 - `documentTransforms` and a plugin's `addToSchema` apply to their own stage only.
 - Every stage validates the documents against the schema it received. A document that uses a field
-  which stage 1 adds to the schema therefore fails in stage 1.
+  which stage 1 adds to the schema therefore fails in stage 1, unless stage 1 sets
+  `config: { skipDocumentsValidation: { skipValidationAgainstSchema: true } }`.
 
 ## Presets as stages
 
@@ -190,17 +197,14 @@ export default config
 - A stage without a preset runs once, on the `generates` key, even after a preset stage. It never
   runs on the preset's other files, but it can read them and their `meta` through
   `pluginContext.output`.
-- To append to a file that a preset writes, use that file's path as the `generates` key. This does
-  not work with a preset that needs a folder as the key, such as the client preset: a stage without
-  a preset that returns content for a folder key fails. It can still return `schema` or `documents`
-  with empty `content`.
+- To append to a file that a preset writes, use that file's path as the `generates` key. A stage
+  without a preset does not work when the key is a folder, which some presets require, such as the
+  client preset.
 - When a plugin stage appends to a file that a preset wrote, the file keeps the `contentComparison`
   that the preset set.
 
-## Limits
+## Watch mode
 
-- Stages only append to files.
-- `prepend` lines are sorted across all stages, so a later stage's line can end up above an earlier
-  stage's line.
-- [Watch mode](/docs/getting-started/development-workflow#watch-mode) reads `schema`, `documents`
-  and `watchPattern` from the first element of the array and the root config.
+[Watch mode](/docs/getting-started/development-workflow#watch-mode) reads `schema`, `documents` and
+`watchPattern` from the first element of the array, and `schema`, `documents` and `watch` from the
+root config.
