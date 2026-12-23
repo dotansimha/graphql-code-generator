@@ -261,14 +261,16 @@ describe('TypedDocumentNode', () => {
         }
       `);
 
-      const res = (await plugin(
-        schema,
-        [{ location: '', document: ast }],
-        { addTypenameToSelectionSets: true },
-        { outputFile: '' },
-      )) as Types.ComplexPluginOutput;
+      const res = mergeOutputs([
+        await plugin(
+          schema,
+          [{ location: '', document: ast }],
+          { addTypenameToSelectionSets: true },
+          { outputFile: '' },
+        ),
+      ]);
 
-      expect((res.content?.match(/__typename/g) || []).length).toBe(1);
+      expect((res.match(/__typename/g) || []).length).toBe(1);
     });
 
     it('Check with __typename in selection set', async () => {
@@ -295,14 +297,16 @@ describe('TypedDocumentNode', () => {
         }
       `);
 
-      const res = (await plugin(
-        schema,
-        [{ location: '', document: ast }],
-        { addTypenameToSelectionSets: true },
-        { outputFile: '' },
-      )) as Types.ComplexPluginOutput;
+      const res = mergeOutputs([
+        await plugin(
+          schema,
+          [{ location: '', document: ast }],
+          { addTypenameToSelectionSets: true },
+          { outputFile: '' },
+        ),
+      ]);
 
-      expect((res.content?.match(/__typename/g) || []).length).toBe(1);
+      expect((res.match(/__typename/g) || []).length).toBe(1);
     });
   });
 
@@ -334,15 +338,17 @@ describe('TypedDocumentNode', () => {
         }
       `);
 
-      const res = (await plugin(
-        schema,
-        [{ location: '', document: ast }],
-        { importOperationTypesFrom: 'file.ts' },
-        { outputFile: '' },
-      )) as Types.ComplexPluginOutput;
+      const res = mergeOutputs([
+        await plugin(
+          schema,
+          [{ location: '', document: ast }],
+          { importOperationTypesFrom: 'file.ts' },
+          { outputFile: '' },
+        ),
+      ]);
 
-      expect((res.content?.match(/<Types.Query, Types.QueryVariables>/g) || []).length).toBe(1);
-      expect((res.content?.match(/<Types.JobFragmentFragment, unknown>/g) || []).length).toBe(1);
+      expect((res.match(/<Types.Query, Types.QueryVariables>/g) || []).length).toBe(1);
+      expect((res.match(/<Types.JobFragmentFragment, unknown>/g) || []).length).toBe(1);
     });
   });
 });
