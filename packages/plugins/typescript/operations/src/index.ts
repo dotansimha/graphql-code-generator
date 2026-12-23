@@ -18,7 +18,7 @@ import { TypeScriptDocumentsVisitor } from './visitor.js';
 
 export const plugin: PluginFunction<
   TypeScriptDocumentsPluginConfig,
-  Types.ComplexPluginOutput
+  Types.ComplexPluginOutput & { content: string }
 > = async (inputSchema, rawDocuments, config, { outputFile = '' } = {}) => {
   const schema = config.nullability?.errorHandlingClient
     ? await semanticToStrict(inputSchema)

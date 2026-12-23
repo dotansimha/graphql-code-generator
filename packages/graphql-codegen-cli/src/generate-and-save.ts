@@ -37,6 +37,8 @@ export async function generate(
     const staleFiles = previouslyGeneratedFiles.filter(f => !filenames.includes(f.filename));
     for (const staleFile of staleFiles) {
       if (normalizeOverwriteConfig(config.overwrite, staleFile.overwrite).removeStaleFiles) {
+        // Without its hash, the file is written again if a later build produces the same content
+        recentOutputHash.delete(staleFile.filename);
         unlinkFile(staleFile.filename, err => {
           const prettyFilename = staleFile.filename.replace(`${input.cwd || process.cwd()}/`, '');
           if (err) {
