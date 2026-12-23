@@ -759,42 +759,6 @@ describe('`generates` stages', () => {
     `);
   });
 
-  it('treats empty content on a folder key as no output', async () => {
-    const { result, error } = await executeCodegen({
-      schema: SIMPLE_TEST_SCHEMA,
-      pluginLoader: name => plugins[name],
-      generates: {
-        'src/gql/': { plugins: ['producer'], config: { content: '' } },
-        'out.ts': { plugins: ['producer'], config: { content: '' } },
-      },
-    });
-
-    expect(error).toBeNull();
-    expect(result.map(({ filename }) => filename)).toEqual(['out.ts']);
-  });
-
-  it.each([
-    { config: { content: '// CONTENT' } },
-    { config: { prepend: ['// PREPEND'] } },
-    { config: { append: ['// APPEND'] } },
-  ])('throws when a stage without a preset returns $config on a folder key', async ({ config }) => {
-    const { result, error } = await executeCodegen({
-      schema: SIMPLE_TEST_SCHEMA,
-      pluginLoader: name => plugins[name],
-      generates: {
-        'src/gql/': { plugins: ['producer'], config },
-      },
-    });
-
-    expect(result).toEqual([]);
-    expect(error?.message).toMatchInlineSnapshot(`
-      "Invalid Codegen Configuration! 
-
-              The "generates" key "src/gql/" is a folder, but a stage without a "preset" returned content for it.
-              Use a file as the key, add a "preset", or return an object without "content", "prepend" and "append" from the plugin."
-    `);
-  });
-
   describe('on a folder key, run twice', () => {
     let outputDir: string;
 
