@@ -259,23 +259,13 @@ export async function codegen(options: Types.GenerateOptions): Promise<string> {
   const sortedPrepend = sortPrependValues({ values: Array.from(prepend.values()) });
   const appendValues = Array.from(append.values());
 
-  const hasNoOutput =
-    pluginResults.length > 0 &&
-    pluginResults.every(
-      ({ result }) => isComplexPluginOutput(result) && result.content === undefined,
-    ) &&
-    sortedPrepend.length === 0 &&
-    appendValues.length === 0;
-
-  if (!hasNoOutput) {
-    options.onOutputFileParts?.({
-      parts: {
-        prepend: [...sortedPrepend],
-        content: output.filter(Boolean).join('\n'),
-        append: [...appendValues],
-      },
-    });
-  }
+  options.onOutputFileParts?.({
+    parts: {
+      prepend: [...sortedPrepend],
+      content: output.filter(Boolean).join('\n'),
+      append: [...appendValues],
+    },
+  });
 
   return [...sortedPrepend, ...output, ...appendValues].filter(Boolean).join('\n');
 }

@@ -100,29 +100,6 @@ describe('codegen output hooks', () => {
     ]);
   });
 
-  it('does not call onOutputFileParts when every plugin returns an object without content', async () => {
-    const receivedParts: Types.OutputFileParts[] = [];
-
-    const content = await codegen({
-      ...baseOptions,
-      plugins: [{ noOutput: {} }, { schemaOnly: {} }],
-      pluginMap: {
-        noOutput: {
-          plugin: () => ({}),
-        },
-        schemaOnly: {
-          plugin: () => ({ schema }),
-        },
-      },
-      onOutputFileParts: ({ parts }) => {
-        receivedParts.push(parts);
-      },
-    });
-
-    expect(content).toBe('');
-    expect(receivedParts).toEqual([]);
-  });
-
   it('calls onOutputFileParts when only some plugins return an object without content', async () => {
     const receivedParts: Types.OutputFileParts[] = [];
 
@@ -144,6 +121,8 @@ describe('codegen output hooks', () => {
   });
 
   it.each([
+    { name: 'an object without content', output: {} },
+    { name: 'only a schema', output: { schema } },
     { name: 'an empty string', output: '' },
     { name: 'empty content', output: { content: '' } },
     // Not in the `PluginOutput` type, but a plugin without types can return it

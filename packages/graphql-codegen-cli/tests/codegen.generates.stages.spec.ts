@@ -726,6 +726,19 @@ describe('`generates` stages', () => {
       `);
   });
 
+  it.each(['out.ts', 'src/gql/'])('adds no output for empty content on %s', async filename => {
+    const { result, error } = await executeCodegen({
+      schema: SIMPLE_TEST_SCHEMA,
+      pluginLoader: name => plugins[name],
+      generates: {
+        [filename]: { plugins: ['producer'], config: { content: '' } },
+      },
+    });
+
+    expect(error).toBeNull();
+    expect(result).toEqual([]);
+  });
+
   it('gives the next stage the schema and documents plugins return without `content`', async () => {
     const { result, error } = await executeCodegen({
       schema: SIMPLE_TEST_SCHEMA,

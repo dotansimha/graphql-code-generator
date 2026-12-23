@@ -51,7 +51,6 @@ export namespace Types {
     onPluginOutput?: (params: { pluginName: string; output: Types.PluginOutput }) => void;
     /**
      * @description Called once all plugins ran, with a copy of the parts the returned content is joined from.
-     * Not called when every plugin returned an object without `content`, `prepend` or `append`.
      */
     onOutputFileParts?: (params: { parts: Types.OutputFileParts }) => void;
   }
@@ -654,7 +653,7 @@ export namespace Types {
   export type ComplexPluginOutput<M = Record<string, unknown>> = {
     /**
      * Leave out when the plugin generates no content, such as `{}`, `{ schema }` or `{ documents }`.
-     * When every plugin of a stage returns no `content`, `prepend` or `append`, the stage adds no output.
+     * When every plugin of a stage returns no or empty `content`, `prepend` and `append`, the stage adds no output.
      */
     content?: string;
     prepend?: Array<string | null>;
