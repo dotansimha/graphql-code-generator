@@ -19,7 +19,6 @@ import {
   isListType,
   isNonNullType,
   isObjectType,
-  isScalarType,
   Kind,
   NamedTypeNode,
   NameNode,
@@ -32,6 +31,7 @@ import {
 import type { RawConfig } from './base-visitor.js';
 import { parseMapper } from './mappers.js';
 import { DEFAULT_SCALARS } from './scalars.js';
+import { getSchemaScalarTypes } from './schema-lookups.js';
 import type { EnrichedFieldNode } from './selection-set-to-object.js';
 import type {
   DeclarationKind,
@@ -326,87 +326,78 @@ export function buildScalars(
   }
 
   if (schema) {
-    const typeMap = schema.getTypeMap();
+    getSchemaScalarTypes(schema).map((scalarType: GraphQLScalarType) => {
+      const { name } = scalarType;
+      if (typeof scalarsMapping === 'string') {
+        const inputMapper = parseMapper(scalarsMapping + '#' + name, name);
 
-    Object.keys(typeMap)
-      .map(typeName => typeMap[typeName])
-      .filter(type => isScalarType(type))
-      .map((scalarType: GraphQLScalarType) => {
-        const { name } = scalarType;
-        if (typeof scalarsMapping === 'string') {
-          const inputMapper = parseMapper(scalarsMapping + '#' + name, name);
+        if (inputMapper.isExternal) {
+          inputMapper.type += "['input']";
+        }
 
-          if (inputMapper.isExternal) {
-            inputMapper.type += "['input']";
-          }
+        const outputMapper = parseMapper(scalarsMapping + '#' + name, name);
+        if (outputMapper.isExternal) {
+          outputMapper.type += "['output']";
+        }
 
-          const outputMapper = parseMapper(scalarsMapping + '#' + name, name);
-          if (outputMapper.isExternal) {
-            outputMapper.type += "['output']";
-          }
-
+        result[name] = {
+          input: inputMapper,
+          output: outputMapper,
+        };
+      } else if (scalarsMapping?.[name]) {
+        const mappedScalar = scalarsMapping[name];
+        if (typeof mappedScalar === 'string') {
+          const normalizedScalar = normalizeScalarType(scalarsMapping[name]);
           result[name] = {
-            input: inputMapper,
-            output: outputMapper,
+            input: parseMapper(normalizedScalar.input, name),
+            output: parseMapper(normalizedScalar.output, name),
           };
-        } else if (scalarsMapping?.[name]) {
-          const mappedScalar = scalarsMapping[name];
-          if (typeof mappedScalar === 'string') {
-            const normalizedScalar = normalizeScalarType(scalarsMapping[name]);
-            result[name] = {
-              input: parseMapper(normalizedScalar.input, name),
-              output: parseMapper(normalizedScalar.output, name),
-            };
-          } else if (
-            typeof mappedScalar === 'object' &&
-            mappedScalar.input &&
-            mappedScalar.output
-          ) {
-            result[name] = {
-              input: parseMapper(mappedScalar.input, name),
-              output: parseMapper(mappedScalar.output, name),
-            };
-          } else {
-            result[name] = {
-              input: {
-                isExternal: false,
-                type: JSON.stringify(mappedScalar),
-              },
-              output: {
-                isExternal: false,
-                type: JSON.stringify(mappedScalar),
-              },
-            };
-          }
-        } else if (scalarType.extensions?.codegenScalarType) {
+        } else if (typeof mappedScalar === 'object' && mappedScalar.input && mappedScalar.output) {
+          result[name] = {
+            input: parseMapper(mappedScalar.input, name),
+            output: parseMapper(mappedScalar.output, name),
+          };
+        } else {
           result[name] = {
             input: {
               isExternal: false,
-              type: scalarType.extensions.codegenScalarType as string,
+              type: JSON.stringify(mappedScalar),
             },
             output: {
               isExternal: false,
-              type: scalarType.extensions.codegenScalarType as string,
-            },
-          };
-        } else if (!defaultScalarsMapping[name]) {
-          if (defaultScalarType === null) {
-            throw new Error(
-              `Unknown scalar type ${name}. Please override it using the "scalars" configuration field!`,
-            );
-          }
-          result[name] = {
-            input: {
-              isExternal: false,
-              type: defaultScalarType,
-            },
-            output: {
-              isExternal: false,
-              type: defaultScalarType,
+              type: JSON.stringify(mappedScalar),
             },
           };
         }
-      });
+      } else if (scalarType.extensions?.codegenScalarType) {
+        result[name] = {
+          input: {
+            isExternal: false,
+            type: scalarType.extensions.codegenScalarType as string,
+          },
+          output: {
+            isExternal: false,
+            type: scalarType.extensions.codegenScalarType as string,
+          },
+        };
+      } else if (!defaultScalarsMapping[name]) {
+        if (defaultScalarType === null) {
+          throw new Error(
+            `Unknown scalar type ${name}. Please override it using the "scalars" configuration field!`,
+          );
+        }
+        result[name] = {
+          input: {
+            isExternal: false,
+            type: defaultScalarType,
+          },
+          output: {
+            isExternal: false,
+            type: defaultScalarType,
+          },
+        };
+      }
+    });
   } else if (scalarsMapping) {
     if (typeof scalarsMapping === 'string') {
       throw new Error('Cannot use string scalars mapping when building without a schema');
