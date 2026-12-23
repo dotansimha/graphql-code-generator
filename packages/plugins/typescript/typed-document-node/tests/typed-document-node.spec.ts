@@ -268,7 +268,7 @@ describe('TypedDocumentNode', () => {
         { outputFile: '' },
       )) as Types.ComplexPluginOutput;
 
-      expect((res.content.match(/__typename/g) || []).length).toBe(1);
+      expect((res.content?.match(/__typename/g) || []).length).toBe(1);
     });
 
     it('Check with __typename in selection set', async () => {
@@ -302,7 +302,7 @@ describe('TypedDocumentNode', () => {
         { outputFile: '' },
       )) as Types.ComplexPluginOutput;
 
-      expect((res.content.match(/__typename/g) || []).length).toBe(1);
+      expect((res.content?.match(/__typename/g) || []).length).toBe(1);
     });
   });
 
@@ -341,8 +341,8 @@ describe('TypedDocumentNode', () => {
         { outputFile: '' },
       )) as Types.ComplexPluginOutput;
 
-      expect((res.content.match(/<Types.Query, Types.QueryVariables>/g) || []).length).toBe(1);
-      expect((res.content.match(/<Types.JobFragmentFragment, unknown>/g) || []).length).toBe(1);
+      expect((res.content?.match(/<Types.Query, Types.QueryVariables>/g) || []).length).toBe(1);
+      expect((res.content?.match(/<Types.JobFragmentFragment, unknown>/g) || []).length).toBe(1);
     });
   });
 });

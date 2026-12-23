@@ -652,7 +652,11 @@ export namespace Types {
   };
 
   export type ComplexPluginOutput<M = Record<string, unknown>> = {
-    content: string;
+    /**
+     * Leave out when the plugin generates no content, such as `{}`, `{ schema }` or `{ documents }`.
+     * When every plugin of a stage returns no `content`, `prepend` or `append`, the stage adds no output.
+     */
+    content?: string;
     prepend?: Array<string | null>;
     append?: Array<string | null>;
     meta?: M;
@@ -670,15 +674,7 @@ export namespace Types {
      */
     documents?: Types.DocumentFile[];
   };
-  /**
-   * What a plugin returns when it generates no content: `{}`, or only the fields that apply,
-   * such as `{ schema }` or `{ documents }`.
-   * When every plugin of a stage returns no `content`, `prepend` or `append`, the stage adds no output.
-   */
-  export type NoContentPluginOutput = Omit<ComplexPluginOutput, 'content'> & {
-    content?: undefined;
-  };
-  export type PluginOutput = string | ComplexPluginOutput | NoContentPluginOutput;
+  export type PluginOutput = string | ComplexPluginOutput;
   export type HookFunction = (...args: any[]) => void | Promise<void>;
   export type HookAlterFunction = (...args: any[]) => void | string | Promise<void | string>;
 
@@ -791,9 +787,7 @@ export namespace Types {
   };
 }
 
-export function isComplexPluginOutput(
-  obj: Types.PluginOutput,
-): obj is Types.ComplexPluginOutput | Types.NoContentPluginOutput {
+export function isComplexPluginOutput(obj: Types.PluginOutput): obj is Types.ComplexPluginOutput {
   return typeof obj === 'object' && obj !== null;
 }
 

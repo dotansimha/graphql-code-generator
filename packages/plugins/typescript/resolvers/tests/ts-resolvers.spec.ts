@@ -2474,7 +2474,7 @@ export type ResolverFn<TResult, TParent, TContext, TArgs> = (
       expect(output.prepend.filter(t => t?.includes('import')).length).toBe(2);
       expect(output.prepend.filter(t => t?.includes('ProjectRole')).length).toBe(0);
       expect(tsContent.prepend.filter(t => t?.includes('ProjectRole')).length).toBe(1);
-      expect(output.content.includes('AnotherProjectRole')).toBeFalsy();
+      expect(output.content).not.toContain('AnotherProjectRole');
       expect(
         tsContent.prepend.includes(
           `import { AnotherProjectRole as ProjectRole } from '../entities';`,
