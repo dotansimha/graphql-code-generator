@@ -216,6 +216,17 @@ describe('CLI Flags', () => {
     expect(config.ignoreNoDocuments).toBeTruthy();
   });
 
+  it.each(['--errors-only', '--errorsOnly', '-e'])('Should set errorsOnly with %s', async flag => {
+    mockConfig(`
+        schema: schema.graphql
+        generates:
+            file.ts:
+                - plugin
+    `);
+    const context = await createContext(parseArgv(createArgv(flag)));
+    expect(context.getConfig().errorsOnly).toBe(true);
+  });
+
   it('Should set --overwrite with new YML api', async () => {
     mockConfig(`
         schema: schema.graphql

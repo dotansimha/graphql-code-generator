@@ -12,6 +12,7 @@ import type { Mock } from 'vitest';
 import type { Types } from '@graphql-codegen/plugin-helpers';
 import { CodegenContext } from '../src/config.js';
 import { generate } from '../src/generate-and-save.js';
+import { setLogger } from '../src/utils/logger.js';
 import * as watcherModule from '../src/utils/watcher.js';
 
 const createWatcherSpy = vi.spyOn(watcherModule, 'createWatcher');
@@ -957,5 +958,69 @@ describe('Watch runs - profiler output', () => {
         unlinkSync(path.join(process.cwd(), filename));
       }
     }
+  });
+});
+
+describe('Watch runs - config.errorsOnly', () => {
+  const mockLogger: any = {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+  };
+
+  beforeEach(() => {
+    mockLogger.info.mockReset();
+    setLogger(mockLogger);
+  });
+
+  afterEach(() => {
+    setLogger(console);
+  });
+
+  /** Starts the watcher, reloads the config file, rebuilds and stops, then returns what was logged */
+  const getWatcherLogs = async (flags: Pick<Types.Config, 'errorsOnly' | 'verbose'>) => {
+    const { testDir, schemaFile } = setupTestFiles();
+    const configFile = path.join(testDir, 'codegen.yml');
+    const config = {
+      schema: schemaFile.relative,
+      generates: { [path.join(testDir, 'types.ts')]: { plugins: ['typescript'] } },
+    };
+    writeFileSync(schemaFile.absolute, 'type Query { a: String }');
+    writeFileSync(configFile, JSON.stringify(config));
+    await waitForNextEvent();
+
+    const onNext = vi.fn().mockResolvedValue([]);
+    const context = new CodegenContext({ filepath: configFile, config });
+    context.updateConfig({ ...flags, configFilePath: configFile } as Partial<Types.Config>);
+    const { stopWatching } = watcherModule.createWatcher(context, onNext);
+    await waitForNextEvent();
+
+    // The config file does not have the flags, as they come from the CLI
+    writeFileSync(configFile, JSON.stringify({ ...config, config: { skipTypename: true } }));
+    await waitForNextEvent();
+
+    await stopWatching();
+    expect(onNext).toHaveBeenCalledTimes(2);
+
+    return mockLogger.info.mock.calls.map(([message]: [string]) => message);
+  };
+
+  const allLogs = [
+    expect.stringContaining('Watching for changes in'),
+    expect.stringContaining('Config file has changed, reloading...'),
+    expect.stringContaining('Watching for changes in'),
+    expect.stringContaining('Shutting down watch...'),
+  ];
+
+  test('does not log the progress when errorsOnly=true', async () => {
+    expect(await getWatcherLogs({ errorsOnly: true })).toEqual([]);
+  });
+
+  test('logs the progress by default', async () => {
+    expect(await getWatcherLogs({})).toEqual(allLogs);
+  });
+
+  test('logs the progress when verbose=true takes precedence', async () => {
+    expect(await getWatcherLogs({ errorsOnly: true, verbose: true })).toEqual(allLogs);
   });
 });

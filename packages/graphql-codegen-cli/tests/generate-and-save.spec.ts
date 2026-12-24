@@ -750,6 +750,144 @@ describe('generate-and-save', () => {
     });
   });
 
+  describe('config.errorsOnly', () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+    const mockLogger: any = {
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+    };
+    let outputSpy: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      // By default, the NODE_ENV is set to 'test', and this is used to silent all the output.
+      process.env.NODE_ENV = 'not_test_so_output';
+      setLogger(mockLogger);
+      mockLogger.info.mockReset();
+      mockLogger.warn.mockReset();
+      mockLogger.error.mockReset();
+      outputSpy = vi
+        .spyOn(process.stdout, 'write')
+        .mockReset()
+        .mockImplementation(() => true);
+      outputErrorSpy.mockImplementation(() => true);
+    });
+
+    afterEach(() => {
+      process.env.NODE_ENV = originalNodeEnv;
+      outputSpy.mockRestore();
+      setLogger(console);
+    });
+
+    const generates = { 'src/a.ts': { plugins: ['typescript'] } };
+
+    test('prints nothing when there are no errors', async () => {
+      const output = await generate(
+        { errorsOnly: true, schema: SIMPLE_TEST_SCHEMA, generates },
+        false,
+      );
+
+      expect(output).toHaveLength(1);
+      expect(outputSpy).not.toHaveBeenCalled();
+      expect(outputErrorSpy).not.toHaveBeenCalled();
+      expect(mockLogger.info).not.toHaveBeenCalled();
+      expect(mockLogger.warn).not.toHaveBeenCalled();
+      expect(mockLogger.error).not.toHaveBeenCalled();
+    });
+
+    test('prints only the errors, with the output they belong to', async () => {
+      await expect(
+        generate(
+          {
+            errorsOnly: true,
+            schema: SIMPLE_TEST_SCHEMA,
+            generates: {
+              ...generates,
+              'src/b.ts': {
+                plugins: ['typescript', 'typescript-operations'],
+                documents: 'query { doesNotExist }',
+              },
+              'src/c.ts': { preset: 'does-not-exist' as any },
+            },
+          },
+          false,
+        ),
+      ).rejects.toThrow();
+
+      expect(outputSpy).not.toHaveBeenCalled();
+      expect(outputErrorSpy).not.toHaveBeenCalled();
+      expect(mockLogger.info).not.toHaveBeenCalled();
+
+      const errors: string[] = mockLogger.error.mock.calls.map(([message]: [string]) => message);
+      expect(errors).toHaveLength(3);
+      expect(errors).toContainEqual(
+        expect.stringMatching(
+          /^\S+ Generate outputs > Generate to src\/b\.ts > Generate\n[^]*Cannot query field "doesNotExist" on type "Query"/,
+        ),
+      );
+      expect(errors).toContainEqual(
+        expect.stringMatching(
+          /^\S+ Generate outputs > Generate to src\/c\.ts\n[^]*Unable to find preset matching 'does-not-exist'/,
+        ),
+      );
+      expect(errors[2]).toContain('One or more errors occurred, no files were generated.');
+    });
+
+    test('prints an invalid configuration', async () => {
+      await expect(
+        generate({ errorsOnly: true, schema: SIMPLE_TEST_SCHEMA, generates: {} }, false),
+      ).rejects.toThrow();
+
+      expect(outputSpy).not.toHaveBeenCalled();
+      expect(mockLogger.error).toHaveBeenCalledTimes(1);
+      expect(mockLogger.error.mock.calls[0][0]).toMatch(
+        /^\S+ Parse Configuration\nInvalid Codegen Configuration!/,
+      );
+    });
+
+    test('prints the failed task when the error has no message', async () => {
+      await expect(
+        generate(
+          {
+            errorsOnly: true,
+            schema: SIMPLE_TEST_SCHEMA,
+            generates,
+            pluginLoader: () => ({
+              plugin() {
+                throw new Error();
+              },
+            }),
+          },
+          false,
+        ),
+      ).rejects.toThrow();
+
+      expect(mockLogger.error).toHaveBeenCalledTimes(1);
+      expect(mockLogger.error.mock.calls[0][0]).toContain('Generate to src/a.ts > Generate');
+    });
+
+    test('verbose takes precedence', async () => {
+      await generate(
+        { errorsOnly: true, verbose: true, schema: SIMPLE_TEST_SCHEMA, generates },
+        false,
+      );
+
+      expect(outputSpy).toHaveBeenCalledWith('[STARTED] Generate to src/a.ts\n');
+    });
+
+    test('silent takes precedence', async () => {
+      await expect(
+        generate(
+          { errorsOnly: true, silent: true, schema: 'type Query { a: Missing }', generates },
+          false,
+        ),
+      ).rejects.toThrow();
+
+      expect(outputSpy).not.toHaveBeenCalled();
+      expect(mockLogger.error).not.toHaveBeenCalled();
+    });
+  });
+
   describe('config.allowPartialOutputs', () => {
     const mockLogger: any = {
       warn: vi.fn(),
