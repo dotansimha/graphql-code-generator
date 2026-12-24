@@ -5791,6 +5791,147 @@ function test(q: GetEntityBrandDataQuery): void {
         "
       `);
     });
+
+    it('#10148 - maybeValue that uses T more than once', async () => {
+      const testSchema = buildSchema(/* GraphQL */ `
+        interface AB {
+          id: String!
+        }
+        type AConfig {
+          key: String!
+        }
+        type BConfig {
+          value: String!
+        }
+        type A implements AB {
+          id: String!
+          config: AConfig!
+        }
+        type B implements AB {
+          id: String!
+          config: BConfig!
+        }
+        type Query {
+          ab(id: String!): AB
+          tags: [String]
+        }
+      `);
+
+      const query = parse(/* GraphQL */ `
+        query GetAB($id: String!) {
+          ab(id: $id) {
+            id
+            ... on A {
+              config {
+                key
+              }
+            }
+            ... on B {
+              config {
+                value
+              }
+            }
+          }
+          tags
+        }
+      `);
+
+      const { content } = await plugin(
+        testSchema,
+        [{ location: '', document: query }],
+        {
+          maybeValue:
+            'T extends PromiseLike<infer U> ? Promise<U | null | undefined> : T | null | undefined',
+          omitOperationSuffix: true,
+        },
+        { outputFile: 'graphql.ts' },
+      );
+
+      expect(content).toMatchInlineSnapshot(`
+        "/** Internal type. DO NOT USE DIRECTLY. */
+        type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
+        /** Internal type. DO NOT USE DIRECTLY. */
+        export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
+        export type GetAbVariables = Exact<{
+          id: string;
+        }>;
+
+
+        export type GetAb = { tags: (Array<(string) extends PromiseLike<infer U> ? Promise<U | null | undefined> : (string) | null | undefined>) extends PromiseLike<infer U> ? Promise<U | null | undefined> : (Array<(string) extends PromiseLike<infer U> ? Promise<U | null | undefined> : (string) | null | undefined>) | null | undefined, ab: (
+            | { id: string, config: { key: string } }
+            | { id: string, config: { value: string } }
+          ) extends PromiseLike<infer U> ? Promise<U | null | undefined> : (
+            | { id: string, config: { key: string } }
+            | { id: string, config: { value: string } }
+          ) | null | undefined };
+        "
+      `);
+      const usage = `
+        const data: GetAb = { tags: ['a', null], ab: { id: '1', config: { key: 'k' } } };
+        const empty: GetAb = { tags: null, ab: undefined };
+      `;
+      validateTs(mergeOutputs([content, usage]), undefined, false, true, [], true);
+    });
+
+    it('#10148 - inputMaybeValue that uses T more than once', async () => {
+      const testSchema = buildSchema(/* GraphQL */ `
+        input ABFilter {
+          name: String
+          ids: [String!]
+        }
+        type Query {
+          ab(id: String!, name: String, ids: [String]!, filter: ABFilter): String
+        }
+      `);
+
+      const query = parse(/* GraphQL */ `
+        query GetAB($id: String!, $name: String, $ids: [String]!, $filter: ABFilter) {
+          ab(id: $id, name: $name, ids: $ids, filter: $filter)
+        }
+      `);
+
+      const { content } = await plugin(
+        testSchema,
+        [{ location: '', document: query }],
+        {
+          inputMaybeValue:
+            'T extends PromiseLike<infer U> ? Promise<U | null | undefined> : T | null | undefined',
+          omitOperationSuffix: true,
+        },
+        { outputFile: 'graphql.ts' },
+      );
+
+      expect(content).toMatchInlineSnapshot(`
+        "/** Internal type. DO NOT USE DIRECTLY. */
+        type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
+        /** Internal type. DO NOT USE DIRECTLY. */
+        export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
+        export type AbFilter = {
+          name?: (string) extends PromiseLike<infer U> ? Promise<U | null | undefined> : (string) | null | undefined;
+          ids?: (Array<string>) extends PromiseLike<infer U> ? Promise<U | null | undefined> : (Array<string>) | null | undefined;
+        };
+
+        export type GetAbVariables = Exact<{
+          id: string;
+          name?: (string) extends PromiseLike<infer U> ? Promise<U | null | undefined> : (string) | null | undefined;
+          ids: Array<(string) extends PromiseLike<infer U> ? Promise<U | null | undefined> : (string) | null | undefined> | string;
+          filter?: (AbFilter) extends PromiseLike<infer U> ? Promise<U | null | undefined> : (AbFilter) | null | undefined;
+        }>;
+
+
+        export type GetAb = { ab: string | null };
+        "
+      `);
+      const usage = `
+        const variables: GetAbVariables = { id: '1', ids: ['a', null], filter: { name: null } };
+        const coerced: GetAbVariables = { id: '1', ids: 'a' };
+        // @ts-expect-error id is non-null
+        const nullId: GetAbVariables = { id: null, ids: [] };
+        // @ts-expect-error ids is non-null
+        const nullIds: GetAbVariables = { id: '1', ids: null };
+      `;
+      validateTs(mergeOutputs([content, usage]), undefined, false, true, [], true);
+    });
   });
 
   describe('incremental delivery directive handling', () => {
