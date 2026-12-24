@@ -1072,6 +1072,10 @@ export class BaseResolversVisitor<
       .join(', ')} }`;
   }
 
+  protected applyFieldWrapper(str: string): string {
+    return str;
+  }
+
   protected applyMaybe(str: string): string {
     const namespacedImportPrefix = this.config.namespacedImportName
       ? this.config.namespacedImportName + '.'
@@ -2264,10 +2268,14 @@ export class BaseResolversVisitor<
         return {
           addOptionalSign,
           fieldName,
-          replaceWithType: wrapTypeWithModifiers(getTypeToUse(baseType.name), field.type, {
-            wrapOptional: this.applyMaybe,
-            wrapArray: this.wrapWithArray,
-          }),
+          replaceWithType: wrapTypeWithModifiers(
+            this.applyFieldWrapper(getTypeToUse(baseType.name)),
+            field.type,
+            {
+              wrapOptional: this.applyMaybe,
+              wrapArray: this.wrapWithArray,
+            },
+          ),
         };
       })
       .filter(field => field !== null);

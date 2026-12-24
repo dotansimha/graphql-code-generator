@@ -293,4 +293,43 @@ describe('TypeScript Resolvers Plugin - Union', () => {
       };
     `);
   });
+
+  it('should wrap replaced fields with FieldWrapper when wrapFieldDefinitions is set', async () => {
+    const testSchema = buildSchema(/* GraphQL */ `
+      type Query {
+        comment(id: ID!): Comment!
+      }
+
+      union CommentParent = Comment
+
+      type Comment {
+        id: ID!
+        parent: CommentParent!
+        replies: [CommentParent!]
+      }
+    `);
+    const content = await plugin(
+      testSchema,
+      [],
+      { wrapFieldDefinitions: true },
+      { outputFile: 'graphql.ts' },
+    );
+
+    expect(content.content).toBeSimilarStringTo(`
+      export type ResolversUnionTypes<_RefType extends Record<string, unknown>> = {
+        CommentParent: ( Omit<Comment, 'parent' | 'replies'> & { parent: FieldWrapper<_RefType['CommentParent']>, replies?: Maybe<Array<FieldWrapper<_RefType['CommentParent']>>> } );
+      };
+    `);
+
+    expect(content.content).toBeSimilarStringTo(`
+      export type ResolversTypes = {
+        Query: ResolverTypeWrapper<Record<PropertyKey, never>>;
+        ID: ResolverTypeWrapper<Scalars['ID']['output']>;
+        CommentParent: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['CommentParent']>;
+        Comment: ResolverTypeWrapper<Omit<Comment, 'parent' | 'replies'> & { parent: FieldWrapper<ResolversTypes['CommentParent']>, replies?: Maybe<Array<FieldWrapper<ResolversTypes['CommentParent']>>> }>;
+        Boolean: ResolverTypeWrapper<Scalars['Boolean']['output']>;
+        String: ResolverTypeWrapper<Scalars['String']['output']>;
+      };
+    `);
+  });
 });
