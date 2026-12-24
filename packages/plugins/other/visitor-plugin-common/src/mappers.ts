@@ -121,11 +121,13 @@ export function parseMapper(
     } {
       switch (mapperKind) {
         // ./my/module#Namespace#Identifier
+        // ./my/module#Namespace.Identifier
+        // ./my/module#Namespace.Nested.Identifier
         case MapperKind.Namespace: {
-          const [, ns, identifier] = items;
+          const [, ns, ...identifiers] = items;
 
           return {
-            type: `${ns}.${identifier}`,
+            type: [ns, ...identifiers].join('.'),
             importElement: ns,
           };
         }

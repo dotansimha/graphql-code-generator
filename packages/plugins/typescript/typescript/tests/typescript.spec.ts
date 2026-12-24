@@ -2150,6 +2150,27 @@ describe('TypeScript', () => {
       validateTs(result);
     });
 
+    it('Should import a type of a mapped scalar from a nested namespace', async () => {
+      const schema = buildSchema(/* GraphQL */ `
+        scalar MyScalar
+        type Query {
+          foo(in: MyScalar!): MyScalar!
+        }
+      `);
+      const result = (await plugin(
+        schema,
+        [],
+        { scalars: { MyScalar: 'aws-sdk#DynamoDB.DocumentClient.Key' } },
+        { outputFile: '' },
+      )) as Types.ComplexPluginOutput;
+
+      expect(result.prepend).toContain(`import { DynamoDB } from 'aws-sdk';`);
+      expect(result.content).toContain(
+        `MyScalar: { input: DynamoDB.DocumentClient.Key; output: DynamoDB.DocumentClient.Key; }`,
+      );
+      validateTs(result);
+    });
+
     it('Should import a type of a mapped scalar for input/output mapping', async () => {
       const schema = buildSchema(/* GraphQL */ `
         scalar MyScalar
@@ -3801,6 +3822,23 @@ describe('TypeScript', () => {
       expect(result.content).not.toContain(`export enum MyEnum`);
       expect(result.content).toContain(`export { MyEnum };`);
       expect(result.prepend).toContain(`import MyEnum = NS.MyEnum;`);
+      expect(result.prepend).toContain(`import { NS } from './my-file';`);
+
+      validateTs(result);
+    });
+
+    it('Should build enum correctly with custom imported enum from nested namespace', async () => {
+      const schema = buildSchema(`enum MyEnum { A, B, C }`);
+      const result = (await plugin(
+        schema,
+        [],
+        { enumValues: { MyEnum: './my-file#NS.Inner.ETest' } },
+        { outputFile: '' },
+      )) as Types.ComplexPluginOutput;
+
+      expect(result.content).not.toContain(`export enum MyEnum`);
+      expect(result.content).toContain(`export { MyEnum }`);
+      expect(result.prepend).toContain(`import MyEnum = NS.Inner.ETest;`);
       expect(result.prepend).toContain(`import { NS } from './my-file';`);
 
       validateTs(result);
