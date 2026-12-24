@@ -88,7 +88,7 @@
     "@graphql-tools/json-file-loader": "^9.0.2",
     "@graphql-tools/load": "^9.0.2",
     "@graphql-tools/merge": "^10.0.2",
-    "@graphql-tools/url-loader": "^10.0.2",
+    "@graphql-tools/url-loader": "^10.2.0",
     "@graphql-tools/utils": "^13.0.2",
     "@inquirer/prompts": "^8.3.2",
     "@whatwg-node/fetch": "^0.10.0",
