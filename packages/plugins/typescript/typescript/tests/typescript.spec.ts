@@ -3517,6 +3517,65 @@ describe('TypeScript', () => {
       validateTs(result);
     });
 
+    it('Should use the description of the field for its arguments type - issue #10205', async () => {
+      const schema = buildSchema(/* GraphQL */ `
+        """
+        All the queries
+        """
+        type Query {
+          """
+          Find a user
+          """
+          user(id: ID!): String
+          version(major: Int): String
+        }
+
+        """
+        Something with a name
+        """
+        interface Named {
+          """
+          The name in the given language
+          """
+          name(language: String): String
+        }
+      `);
+
+      const result = await plugin(schema, [], {}, { outputFile: '' });
+
+      expect(result.content).toBeSimilarStringTo(`
+        /** All the queries */
+        export type Query = {
+          __typename?: 'Query';
+          /** Find a user */
+          user?: Maybe<Scalars['String']['output']>;
+          version?: Maybe<Scalars['String']['output']>;
+        };
+
+        /** Find a user */
+        export type QueryUserArgs = {
+          id: Scalars['ID']['input'];
+        };
+
+        export type QueryVersionArgs = {
+          major?: InputMaybe<Scalars['Int']['input']>;
+        };
+
+        /** Something with a name */
+        export type Named = {
+          /** The name in the given language */
+          name?: Maybe<Scalars['String']['output']>;
+        };
+
+        /** The name in the given language */
+        export type NamedNameArgs = {
+          language?: InputMaybe<Scalars['String']['input']>;
+        };
+      `);
+
+      validateTs(result);
+    });
+
     it('Should generate correctly types for field arguments - with default value', async () => {
       const schema = buildSchema(/* GraphQL */ `
         type MyType {
