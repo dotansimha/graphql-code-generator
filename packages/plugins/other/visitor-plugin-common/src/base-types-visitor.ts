@@ -943,7 +943,7 @@ export class BaseTypesVisitor<
   }
 
   getArgumentsObjectDeclarationBlock(
-    node: InterfaceTypeDefinitionNode | ObjectTypeDefinitionNode,
+    _node: InterfaceTypeDefinitionNode | ObjectTypeDefinitionNode,
     name: string,
     field: FieldDefinitionNode,
   ): DeclarationBlock {
@@ -951,7 +951,7 @@ export class BaseTypesVisitor<
       .export()
       .asKind(this._parsedConfig.declarationKind.arguments)
       .withName(this.convertName(name))
-      .withComment(node.description?.value)
+      .withComment(field.description?.value)
       .withBlock(this._argumentsTransformer.transform<InputValueDefinitionNode>(field.arguments));
   }
 
