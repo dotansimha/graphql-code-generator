@@ -1,5 +1,15 @@
 # @graphql-codegen/cli
 
+## 8.0.1
+
+### Patch Changes
+
+- [#11155](https://github.com/dotansimha/graphql-code-generator/pull/11155)
+  [`b5619ec`](https://github.com/dotansimha/graphql-code-generator/commit/b5619ece336b7e060f6f35979fa1d278a0affc0d)
+  Thanks [@nomadical](https://github.com/nomadical)! - Send a `graphql-codegen/<version>`
+  `User-Agent` header when loading schemas from a URL. A `User-Agent` set in `headers` still takes
+  precedence.
+
 ## 8.0.0
 
 ### Major Changes
