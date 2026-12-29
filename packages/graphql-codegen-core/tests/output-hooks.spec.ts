@@ -100,6 +100,49 @@ describe('codegen output hooks', () => {
     ]);
   });
 
+  it('calls onOutputFileParts when only some plugins return an object without content', async () => {
+    const receivedParts: Types.OutputFileParts[] = [];
+
+    await codegen({
+      ...baseOptions,
+      plugins: [{ schemaOnly: {} }, { plain: {} }],
+      pluginMap: {
+        ...baseOptions.pluginMap,
+        schemaOnly: {
+          plugin: () => ({ schema }),
+        },
+      },
+      onOutputFileParts: ({ parts }) => {
+        receivedParts.push(parts);
+      },
+    });
+
+    expect(receivedParts).toEqual([{ prepend: [], content: 'const plain = 2;', append: [] }]);
+  });
+
+  it.each([
+    { name: 'an object without content', output: {} },
+    { name: 'only a schema', output: { schema } },
+    { name: 'an empty string', output: '' },
+    { name: 'empty content', output: { content: '' } },
+    // Not in the `PluginOutput` type, but a plugin without types can return it
+    { name: 'undefined', output: undefined },
+  ])('calls onOutputFileParts with empty parts when a plugin returns $name', async ({ output }) => {
+    const receivedParts: Types.OutputFileParts[] = [];
+
+    await codegen({
+      ...baseOptions,
+      plugins: [{ untyped: {} }],
+      // `any` because `PluginFunction` does not allow `undefined`
+      pluginMap: { untyped: { plugin: (): any => output } },
+      onOutputFileParts: ({ parts }) => {
+        receivedParts.push(parts);
+      },
+    });
+
+    expect(receivedParts).toEqual([{ prepend: [], content: '', append: [] }]);
+  });
+
   it('returns the same string with and without hooks that change what they receive', async () => {
     const withoutHooks = await codegen(baseOptions);
     const withHooks = await codegen({

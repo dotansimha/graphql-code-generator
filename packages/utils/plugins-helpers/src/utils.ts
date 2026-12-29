@@ -18,7 +18,7 @@ export function mergeOutputs(content: Types.PluginOutput | Array<Types.PluginOut
       if (typeof item === 'string') {
         mergedContent += item;
       } else {
-        mergedContent += item.content;
+        mergedContent += item.content || '';
         prepend.push(...(item.prepend || []));
         append.push(...(item.append || []));
       }

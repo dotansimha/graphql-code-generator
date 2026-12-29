@@ -651,7 +651,11 @@ export namespace Types {
   };
 
   export type ComplexPluginOutput<M = Record<string, unknown>> = {
-    content: string;
+    /**
+     * Leave out when the plugin generates no content, such as `{}`, `{ schema }` or `{ documents }`.
+     * When every plugin of a stage returns no or empty `content`, `prepend` and `append`, the stage adds no output.
+     */
+    content?: string;
     prepend?: Array<string | null>;
     append?: Array<string | null>;
     meta?: M;
@@ -783,7 +787,7 @@ export namespace Types {
 }
 
 export function isComplexPluginOutput(obj: Types.PluginOutput): obj is Types.ComplexPluginOutput {
-  return typeof obj === 'object' && Object.prototype.hasOwnProperty.call(obj, 'content');
+  return typeof obj === 'object' && obj !== null;
 }
 
 export type PluginFunction<T = any, TOutput extends Types.PluginOutput = Types.PluginOutput> = (

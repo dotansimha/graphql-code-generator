@@ -588,6 +588,16 @@ export async function executeCodegen(
                                 importExtension,
                                 cache,
                                 onOutputFileParts: ({ parts }) => {
+                                  // Without this, a `generates` key that is a folder is recorded as a file,
+                                  // and the next run fails to read it
+                                  if (
+                                    !parts.content &&
+                                    parts.prepend.length === 0 &&
+                                    parts.append.length === 0
+                                  ) {
+                                    return;
+                                  }
+
                                   const fileParts = filePartsByFilename[outputArgs.filename] || {
                                     prepend: [],
                                     content: '',
