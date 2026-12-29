@@ -4,6 +4,7 @@ import {
   buildASTSchema,
   buildSchema,
   GraphQLObjectType,
+  introspectionFromSchema,
   Kind,
   OperationDefinitionNode,
   parse,
@@ -12,6 +13,7 @@ import {
 import type { Types } from '@graphql-codegen/plugin-helpers';
 import { mergeTypeDefs } from '@graphql-tools/merge';
 import { createContext, executeCodegen } from '../src/index.js';
+import { version } from '../src/version.js';
 
 const SHOULD_NOT_THROW_STRING = 'SHOULD_NOT_THROW';
 const SIMPLE_TEST_SCHEMA = `type MyType { f: String } type Query { f: String }`;
@@ -1195,6 +1197,50 @@ describe('Codegen Executor', () => {
       );
     }
     expect(fetchCalledFor).toBe('http://www.dummyschema.com/graphql');
+  });
+
+  describe('User-Agent header', () => {
+    async function loadUserAgent(schema: Types.Schema[]) {
+      let userAgent: string | null = null;
+      const introspection = introspectionFromSchema(buildSchema(SIMPLE_TEST_SCHEMA));
+
+      await executeCodegen({
+        schema,
+        customFetch: async (_url: string, options?: RequestInit) => {
+          userAgent = new Headers(options?.headers).get('user-agent');
+          return Response.json({ data: introspection });
+        },
+        generates: {
+          'out1.ts': {
+            plugins: ['typescript'],
+          },
+        },
+      });
+
+      return userAgent;
+    }
+
+    it('should send the codegen version when loading a schema from a URL', async () => {
+      expect(await loadUserAgent(['http://www.dummyschema.com/graphql'])).toBe(
+        `graphql-codegen/${version}`,
+      );
+    });
+
+    it('should keep the User-Agent when the schema URL has its own headers', async () => {
+      expect(
+        await loadUserAgent([
+          { 'http://www.dummyschema.com/graphql': { headers: { Authorization: 'Bearer token' } } },
+        ]),
+      ).toBe(`graphql-codegen/${version}`);
+    });
+
+    it('should let a configured User-Agent header win', async () => {
+      expect(
+        await loadUserAgent([
+          { 'http://www.dummyschema.com/graphql': { headers: { 'User-Agent': 'my-agent' } } },
+        ]),
+      ).toBe('my-agent');
+    });
   });
 
   it('should evaluate glob expressions correctly', async () => {
