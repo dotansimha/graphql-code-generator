@@ -146,6 +146,8 @@ export const createWatcher = (
           ignored.push([filenameRelativeFromWatchDirectory, '**', '*' + extension].join('/'));
         }
       }
+      // FIXME: a preset without `presetConfig.extension`, such as the client preset, gets no ignore
+      // pattern, so writing its files can trigger one more build
       // A preset can write next to source files, so only a key without any preset is ignored as a whole
       if (presetStages.length === 0) {
         ignored.push(filenameRelativeFromWatchDirectory);
