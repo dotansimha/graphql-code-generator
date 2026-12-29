@@ -875,7 +875,7 @@ describe('`generates` stages', () => {
     });
 
     it('generates again after a query edit, with the client preset in a later stage', async () => {
-      const runCodegen = async (operation: string): Promise<string> => {
+      const runCodegen = async ({ operation }: { operation: string }): Promise<string> => {
         writeFileSync(
           join(outputDir, 'query.ts'),
           `import { gql } from 'graphql-tag';\nexport const query = gql\`${operation}\`;\n`,
@@ -895,8 +895,8 @@ describe('`generates` stages', () => {
         return readFileSync(join(outputDir, 'gql', 'graphql.ts'), 'utf-8');
       };
 
-      await runCodegen('query Loaded { f }');
-      const secondRun = await runCodegen('query Loaded { added }');
+      await runCodegen({ operation: 'query Loaded { f }' });
+      const secondRun = await runCodegen({ operation: 'query Loaded { added }' });
 
       expect(secondRun).toContain('added: number | null');
       expect(secondRun).not.toContain('f: number | null');
