@@ -1,6 +1,5 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
-import { join } from 'path';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { join, relative, sep } from 'path';
 import { parse, print, printSchema } from 'graphql';
 import '@graphql-codegen/testing';
 import {
@@ -793,7 +792,9 @@ describe('`generates` stages', () => {
     let outputDir: string;
 
     beforeEach(() => {
-      outputDir = mkdtempSync(join(tmpdir(), 'generates-stages-spec-'));
+      const tempDir = join(__dirname, '..', 'temp');
+      mkdirSync(tempDir, { recursive: true });
+      outputDir = mkdtempSync(join(tempDir, 'generates-stages-spec-'));
     });
 
     afterEach(() => {
@@ -892,6 +893,8 @@ describe('`generates` stages', () => {
     });
 
     it('generates again after a query edit, with the client preset in a later stage', async () => {
+      // Relative with `/`, as an absolute Windows path such as `C:\dir/**` is loaded as a Git pointer
+      const relativeOutputDir = relative(process.cwd(), outputDir).split(sep).join('/');
       const runCodegen = async ({ operation }: { operation: string }): Promise<string> => {
         writeFileSync(
           join(outputDir, 'query.ts'),
@@ -899,11 +902,11 @@ describe('`generates` stages', () => {
         );
         await generate({
           schema: 'type Query { f: Int, added: Int }',
-          documents: `${outputDir}/**/*.ts`,
+          documents: `${relativeOutputDir}/**/*.ts`,
           silent: true,
           pluginLoader: name => plugins[name],
           generates: {
-            [`${outputDir}/gql/`]: [
+            [`${relativeOutputDir}/gql/`]: [
               { plugins: ['no-output'] },
               { preset: 'client', config: { documentMode: 'graphQLTag' } },
             ],
