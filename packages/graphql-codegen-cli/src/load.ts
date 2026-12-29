@@ -15,6 +15,7 @@ import {
   UnnormalizedTypeDefPointer,
 } from '@graphql-tools/load';
 import { UrlLoader } from '@graphql-tools/url-loader';
+import { version } from './version.js';
 
 export const defaultSchemaLoadOptions = {
   assumeValidSDL: true,
@@ -28,6 +29,8 @@ export const defaultDocumentsLoadOptions = {
   skipGraphQLImport: true,
 };
 
+const userAgent = `graphql-codegen/${version}`;
+
 export async function loadSchema(
   schemaPointers: UnnormalizedTypeDefPointer | UnnormalizedTypeDefPointer[],
   config: Types.Config,
@@ -39,7 +42,7 @@ export async function loadSchema(
       new GithubLoader(),
       new GraphQLFileLoader(),
       new JsonFileLoader(),
-      new UrlLoader(),
+      new UrlLoader({ headers: { 'user-agent': userAgent } }),
       new ApolloEngineLoader(),
     ];
 
