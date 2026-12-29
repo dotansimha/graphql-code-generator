@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { parse, print, printSchema } from 'graphql';
@@ -872,6 +872,80 @@ describe('`generates` stages', () => {
         documents:
         */"
       `);
+    });
+
+    it('generates again after a query edit, with the client preset in a later stage', async () => {
+      const runCodegen = async (operation: string): Promise<string> => {
+        writeFileSync(
+          join(outputDir, 'query.ts'),
+          `import { gql } from 'graphql-tag';\nexport const query = gql\`${operation}\`;\n`,
+        );
+        await generate({
+          schema: 'type Query { f: Int, added: Int }',
+          documents: `${outputDir}/**/*.ts`,
+          silent: true,
+          pluginLoader: name => plugins[name],
+          generates: {
+            [`${outputDir}/gql/`]: [
+              { plugins: ['no-output'] },
+              { preset: 'client', config: { documentMode: 'graphQLTag' } },
+            ],
+          },
+        });
+        return readFileSync(join(outputDir, 'gql', 'graphql.ts'), 'utf-8');
+      };
+
+      await runCodegen('query Loaded { f }');
+      const secondRun = await runCodegen('query Loaded { added }');
+
+      expect(secondRun).toContain('added: number | null');
+      expect(secondRun).not.toContain('f: number | null');
+    });
+
+    it("applies the `prepareDocuments` of every stage's preset, in stage order", async () => {
+      for (const name of ['One', 'Two', 'Three']) {
+        writeFileSync(join(outputDir, `${name}.graphql`), `query ${name} { f }`);
+      }
+      const addingPreset: Types.OutputPreset = {
+        prepareDocuments: (_outputFilePath, documents) => [
+          ...documents,
+          join(outputDir, 'Two.graphql'),
+        ],
+        buildGeneratesSection: () => [],
+      };
+      // Only finds `Two.graphql` to swap if the preset of the earlier stage has added it
+      const swappingPreset: Types.OutputPreset = {
+        prepareDocuments: (_outputFilePath, documents) =>
+          documents.map(document =>
+            document === join(outputDir, 'Two.graphql')
+              ? join(outputDir, 'Three.graphql')
+              : document,
+          ),
+        buildGeneratesSection: options => [
+          {
+            filename: 'out.ts',
+            pluginMap: { 'inputs-printer': plugins['@graphql-codegen/inputs-printer'] },
+            plugins: [{ 'inputs-printer': {} }],
+            schema: options.schema,
+            documents: options.documents,
+            config: options.config,
+          },
+        ],
+      };
+
+      const { result, error } = await executeCodegen({
+        schema: SIMPLE_TEST_SCHEMA,
+        documents: join(outputDir, 'One.graphql'),
+        pluginLoader: name => plugins[name],
+        generates: {
+          'out.ts': [{ preset: addingPreset }, { preset: swappingPreset }],
+        },
+      });
+
+      expect(error).toBeNull();
+      expect(result[0].content).toContain('query One');
+      expect(result[0].content).toContain('query Three');
+      expect(result[0].content).not.toContain('query Two');
     });
   });
 });

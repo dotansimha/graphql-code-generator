@@ -242,8 +242,7 @@ export async function executeCodegen(
         task: (ctx, task) => {
           const generateTasks: ListrTask<Ctx>[] = Object.keys(generates).map(filename => {
             const stages = generates[filename];
-            // The first stage holds the settings of the whole entry: schema, documents, hooks, ...,
-            // and the preset whose `prepareDocuments` runs
+            // The first stage holds the settings of the whole entry: schema, documents, hooks, ...
             const [outputConfig] = stages;
             const hooks = outputConfig.hooks || {};
 
@@ -264,13 +263,18 @@ export async function executeCodegen(
                 let outputSpecificExternalDocuments =
                   normalizeInstanceOrArray<Types.OperationDocument>(outputConfig.externalDocuments);
 
-                let preset: Types.OutputPreset | null;
+                let stagePresets: (Types.OutputPreset | null)[];
                 try {
-                  preset = outputConfig.preset
-                    ? typeof outputConfig.preset === 'string'
-                      ? await getPresetByName(outputConfig.preset, makeDefaultLoader(context.cwd))
-                      : outputConfig.preset
-                    : null;
+                  stagePresets = await Promise.all(
+                    stages.map(async stage =>
+                      stage.preset
+                        ? typeof stage.preset === 'string'
+                          ? await getPresetByName(stage.preset, makeDefaultLoader(context.cwd))
+                          : stage.preset
+                        : null,
+                    ),
+                  );
+                  // `any` as `ctx.errors` holds `Error`s; removing it needs an `instanceof Error` check
                 } catch (error: any) {
                   // ctx.errors is what determines CLI success/failure, so it must be pushed here
                   // before rethrowing — otherwise the CLI reports success even though the
@@ -279,15 +283,19 @@ export async function executeCodegen(
                   throw error;
                 }
 
-                if (preset?.prepareDocuments) {
-                  outputSpecificDocuments = await preset.prepareDocuments(
-                    filename,
-                    outputSpecificDocuments,
-                  );
-                  outputSpecificExternalDocuments = await preset.prepareDocuments(
-                    filename,
-                    outputSpecificExternalDocuments,
-                  );
+                // Documents are loaded once per entry, so what any stage's preset adds or excludes
+                // applies to all stages. Each preset gets the result of the one before it.
+                for (const preset of stagePresets) {
+                  if (preset?.prepareDocuments) {
+                    outputSpecificDocuments = await preset.prepareDocuments(
+                      filename,
+                      outputSpecificDocuments,
+                    );
+                    outputSpecificExternalDocuments = await preset.prepareDocuments(
+                      filename,
+                      outputSpecificExternalDocuments,
+                    );
+                  }
                 }
 
                 return subTask.newListr(
@@ -482,15 +490,8 @@ export async function executeCodegen(
                           let stageSchemaAst = outputSchemaAst;
                           let stageDocuments = outputDocuments;
 
-                          for (const stage of stages) {
-                            const stagePreset = stage.preset
-                              ? typeof stage.preset === 'string'
-                                ? await getPresetByName(
-                                    stage.preset,
-                                    makeDefaultLoader(context.cwd),
-                                  )
-                                : stage.preset
-                              : null;
+                          for (const [stageIndex, stage] of stages.entries()) {
+                            const stagePreset = stagePresets[stageIndex];
 
                             const normalizedPluginsArray = normalizeConfig(stage.plugins);
 
