@@ -1002,3 +1002,92 @@ describe('Watch runs - profiler output', () => {
     }
   });
 });
+
+describe('Watch runs - preset in a later stage', () => {
+  test('rebuilds on a source document edit, and not on a write of a preset file next to it', async () => {
+    const { testDir, schemaFile } = setupTestFiles();
+    const sourceDir = path.join(testDir, 'src');
+    mkdirSync(sourceDir);
+    // glob patterns use `/` on every platform
+    const sourceGlob = path
+      .relative(process.cwd(), sourceDir)
+      .split(path.sep)
+      .concat('**', '*.{graphql,ts}')
+      .join('/');
+    const sourceFile = path.join(sourceDir, 'query.graphql');
+    const generatedFile = path.join(sourceDir, 'query.generated.ts');
+    const readinessFile = path.join(sourceDir, 'ready.graphql');
+    writeFileSync(schemaFile.absolute, 'type Query { id: ID name: String }');
+    writeFileSync(sourceFile, 'query Source { id }');
+
+    const onNext = vi.fn().mockResolvedValue([]);
+    const triggeredPaths: string[] = [];
+    const { stopWatching } = watcherModule.createWatcher(
+      new CodegenContext({
+        filepath: path.join(testDir, 'codegen.ts'),
+        config: {
+          schema: schemaFile.relative,
+          hooks: {
+            onWatchTriggered: (_event: string, triggeredPath: string) => {
+              triggeredPaths.push(triggeredPath);
+            },
+          },
+          pluginLoader: () => ({ plugin: () => '' }),
+          generates: {
+            [sourceDir + '/']: [
+              { plugins: ['empty'], documents: sourceGlob },
+              {
+                preset: {
+                  buildGeneratesSection: options => [
+                    {
+                      ...options,
+                      filename: generatedFile,
+                      plugins: [{ sources: {} }],
+                      pluginMap: {
+                        sources: {
+                          plugin: (_schema, documents) =>
+                            documents.map(document => document.rawSDL).join('\n'),
+                        },
+                      },
+                    },
+                  ],
+                },
+                presetConfig: { extension: '.generated.ts' },
+              },
+            ],
+          },
+        },
+      }),
+      onNext,
+    );
+
+    // The subscription is set up in the background, so write until the watcher reports a change
+    await vi.waitFor(
+      () => {
+        writeFileSync(readinessFile, 'query Ready { id }');
+        expect(triggeredPaths).toContain(readinessFile);
+      },
+      { timeout: 20_000, interval: 500 },
+    );
+    triggeredPaths.length = 0;
+
+    // The generated file goes first: once the later source edit is reported, so would be this write
+    writeFileSync(generatedFile, 'export const generated = 1;');
+    writeFileSync(sourceFile, 'query Source { id name }');
+
+    await vi.waitFor(
+      () => {
+        expect(triggeredPaths).toContain(sourceFile);
+        expect(onNext).toHaveBeenLastCalledWith([
+          expect.objectContaining({
+            content: expect.stringContaining('query Source {\n  id\n  name\n}'),
+          }),
+        ]);
+      },
+      { timeout: 20_000 },
+    );
+    expect(triggeredPaths).not.toContain(generatedFile);
+
+    await stopWatching();
+  }, 60_000);
+});

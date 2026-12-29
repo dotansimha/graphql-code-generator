@@ -573,6 +573,42 @@ describe('Watch patterns', () => {
     );
   });
 
+  test('a preset in a later stage ignores its `extension` files, not the whole `generates` key', async () => {
+    vi.spyOn(fs, 'access').mockImplementation(() => Promise.resolve());
+    const onWatchTriggeredMock = vi.fn();
+
+    const { stopWatching, dispatchChange } = await setupMockWatcher({
+      filepath: './foo/some-config.ts',
+      config: {
+        hooks: { onWatchTriggered: onWatchTriggeredMock },
+        generates: {
+          ['./foo/src/']: [
+            { plugins: ['typescript'], documents: ['./foo/src/*.graphql'] },
+            { preset: 'near-operation-file', presetConfig: { extension: '.generated.ts' } },
+          ],
+        },
+      },
+    });
+
+    await assertBuildTriggers(
+      {
+        onWatchTriggeredMock,
+        dispatchChange,
+        stopWatching,
+        subscribeCallbackMock,
+        subscribeMock,
+        unsubscribeMock,
+        watchDirectory: join(process.cwd(), 'foo'),
+        subscribeOpts: {
+          ignore: ['**/.git/**', 'src/**/*.generated.ts'],
+        },
+      },
+      {
+        shouldTriggerBuild: ['./foo/src/query.graphql'],
+      },
+    );
+  });
+
   test('output files are ignored by parcel watcher, but would not trigger rebuild anyway', async () => {
     vi.spyOn(fs, 'access').mockImplementation(() => Promise.resolve());
     const onWatchTriggeredMock = vi.fn();

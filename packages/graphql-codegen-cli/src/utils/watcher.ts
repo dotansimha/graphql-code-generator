@@ -122,10 +122,9 @@ export const createWatcher = (
 
     const ignored: string[] = ['**/.git/**'];
     for (const entry of Object.keys(config.generates).map(filename => {
-      const normalizedOutputArray = normalizeOutputParam(config.generates[filename]);
       return {
         filename,
-        config: normalizedOutputArray[0],
+        stages: normalizeOutputParam(config.generates[filename]),
       };
     })) {
       // ParcelWatcher expects relative ignore patterns to be relative from watchDirectory,
@@ -140,12 +139,17 @@ export const createWatcher = (
         .split(sep)
         .join('/');
 
-      if (entry.config.preset) {
-        const extension = entry.config.presetConfig?.extension;
+      const presetStages = entry.stages.filter(stage => stage.preset);
+      for (const stage of presetStages) {
+        const extension = stage.presetConfig?.extension;
         if (extension) {
           ignored.push([filenameRelativeFromWatchDirectory, '**', '*' + extension].join('/'));
         }
-      } else {
+      }
+      // FIXME: a preset without `presetConfig.extension`, such as the client preset, gets no ignore
+      // pattern, so writing its files can trigger one more build
+      // A preset can write next to source files, so only a key without any preset is ignored as a whole
+      if (presetStages.length === 0) {
         ignored.push(filenameRelativeFromWatchDirectory);
       }
     }
