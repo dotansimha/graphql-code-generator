@@ -772,6 +772,23 @@ describe('`generates` stages', () => {
     `);
   });
 
+  it('returns the error of a later stage preset that cannot be loaded, before loading the schema', async () => {
+    const { error } = await executeCodegen({
+      schema: './does-not-exist.graphql',
+      pluginLoader: name => plugins[name],
+      generates: {
+        'out.ts': [
+          { plugins: ['no-output'] },
+          // @ts-expect-error intentionally invalid preset name
+          { preset: 'this-preset-does-not-exist' },
+        ],
+      },
+    });
+
+    expect(error?.message).toContain("Unable to find preset matching 'this-preset-does-not-exist'");
+    expect(error?.message).not.toContain('Failed to load schema');
+  });
+
   describe('on a folder key, run twice', () => {
     let outputDir: string;
 
