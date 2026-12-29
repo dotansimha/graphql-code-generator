@@ -1,5 +1,14 @@
 # @graphql-codegen/visitor-plugin-common
 
+## 8.0.6
+
+### Patch Changes
+
+- [#11176](https://github.com/dotansimha/graphql-code-generator/pull/11176)
+  [`516b42a`](https://github.com/dotansimha/graphql-code-generator/commit/516b42ab9b4f2c00aefef4171e37e7be3daac3e3)
+  Thanks [@Mikeyp170](https://github.com/Mikeyp170)! - Use the description of the field, instead of
+  the description of its parent type, as the comment of the generated `*Args` types
+
 ## 8.0.5
 
 ### Patch Changes
