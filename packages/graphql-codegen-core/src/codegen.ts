@@ -184,7 +184,7 @@ export async function codegen(options: Types.GenerateOptions): Promise<string> {
   const prepend: Set<string> = new Set<string>();
   const append: Set<string> = new Set<string>();
 
-  const output = await Promise.all(
+  const pluginResults = await Promise.all(
     options.plugins.map(async plugin => {
       const name = Object.keys(plugin)[0];
       const pluginPackage = options.pluginMap[name];
@@ -215,7 +215,7 @@ export async function codegen(options: Types.GenerateOptions): Promise<string> {
       );
 
       if (typeof result === 'string') {
-        return result || '';
+        return { name, result, content: result || '' };
       }
       if (isComplexPluginOutput(result)) {
         if (result.append && result.append.length > 0) {
@@ -233,20 +233,41 @@ export async function codegen(options: Types.GenerateOptions): Promise<string> {
             }
           }
         }
-        return result.content || '';
+        return { name, result, content: result.content || '' };
       }
 
-      return '';
+      return { name, result, content: '' };
     }),
   );
 
-  return [
-    ...sortPrependValues(Array.from(prepend.values())),
-    ...output,
-    ...Array.from(append.values()),
-  ]
-    .filter(Boolean)
-    .join('\n');
+  // Hooks fire in listed plugin order, not in the order plugins finish
+  for (const { name, result } of pluginResults) {
+    options.onPluginOutput?.({
+      pluginName: name,
+      output: isComplexPluginOutput(result)
+        ? {
+            ...result,
+            prepend: result.prepend && [...result.prepend],
+            append: result.append && [...result.append],
+          }
+        : result,
+    });
+  }
+
+  const output = pluginResults.map(pluginResult => pluginResult.content);
+
+  const sortedPrepend = sortPrependValues({ values: Array.from(prepend.values()) });
+  const appendValues = Array.from(append.values());
+
+  options.onOutputFileParts?.({
+    parts: {
+      prepend: [...sortedPrepend],
+      content: output.filter(Boolean).join('\n'),
+      append: [...appendValues],
+    },
+  });
+
+  return [...sortedPrepend, ...output, ...appendValues].filter(Boolean).join('\n');
 }
 
 function resolveCompareValue(a: string) {
@@ -268,10 +289,10 @@ function resolveCompareValue(a: string) {
   return 3;
 }
 
-export function sortPrependValues(values: string[]): string[] {
-  return values.sort((a: string, b: string) => {
-    const aV = resolveCompareValue(a);
-    const bV = resolveCompareValue(b);
+export function sortPrependValues({ values }: { values: string[] }): string[] {
+  return [...values].sort((first, second) => {
+    const aV = resolveCompareValue(first);
+    const bV = resolveCompareValue(second);
 
     if (aV < bV) {
       return -1;
