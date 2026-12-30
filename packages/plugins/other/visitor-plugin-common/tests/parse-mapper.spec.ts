@@ -66,6 +66,28 @@ describe('parseMapper', () => {
     });
   });
 
+  it('Should support nested namespaces', () => {
+    const result = parseMapper('file#Namespace.Inner.Type', 'MyGqlType');
+
+    expect(result).toEqual({
+      default: false,
+      isExternal: true,
+      import: 'Namespace',
+      type: 'Namespace.Inner.Type',
+      source: 'file',
+    });
+
+    const deepResult = parseMapper('file#Namespace.Inner.Deep.Type<Generic>', 'MyGqlType');
+
+    expect(deepResult).toEqual({
+      default: false,
+      isExternal: true,
+      import: 'Namespace',
+      type: 'Namespace.Inner.Deep.Type<Generic>',
+      source: 'file',
+    });
+  });
+
   it('Should support aliases', () => {
     const result = parseMapper('file#Type as SomeOtherType', 'SomeType');
 
@@ -179,6 +201,18 @@ describe('parseMapper', () => {
         isExternal: true,
         import: 'Namespace',
         type: 'Namespace.Type',
+        source: 'file',
+      });
+    });
+
+    it('Should not add a suffix to a nested namespace', () => {
+      const result = parseMapper('file#Namespace.Inner.Type', 'MyGqlType', 'Model');
+
+      expect(result).toEqual({
+        default: false,
+        isExternal: true,
+        import: 'Namespace',
+        type: 'Namespace.Inner.Type',
         source: 'file',
       });
     });

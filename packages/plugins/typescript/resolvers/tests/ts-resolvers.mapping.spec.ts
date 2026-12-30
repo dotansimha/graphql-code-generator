@@ -1744,6 +1744,30 @@ describe('TypeScript Resolvers Plugin - Mapping', () => {
     );
   });
 
+  it('should support nested namespaces', async () => {
+    const result = (await plugin(
+      resolversTestingSchema,
+      [],
+      {
+        noSchemaStitching: true,
+        contextType: './my-file#MyNamespace.Inner.MyContextType',
+        mappers: {
+          MyOtherType: './my-file#MyNamespace.Inner.MyCustomOtherType',
+          MyType: './my-file#MyNamespace.Inner.MyType<{T}>',
+        },
+      },
+      { outputFile: '' },
+    )) as Types.ComplexPluginOutput;
+
+    expect(result.prepend).toContain(`import { MyNamespace } from './my-file';`);
+    expect(result.content).toContain(
+      `MyOtherType: ResolverTypeWrapper<MyNamespace.Inner.MyCustomOtherType>;`,
+    );
+    expect(result.content).toContain(`ContextType = MyNamespace.Inner.MyContextType`);
+    expect(result.content).toContain(`MyType: ResolverTypeWrapper<MyNamespace.Inner.MyType<`);
+    await resolversTestingValidate(result);
+  });
+
   it('should support namespaces', async () => {
     const result = (await plugin(
       resolversTestingSchema,
