@@ -114,6 +114,10 @@ export class SelectionSetToObject<
   //   key === GetFoo_user    <-- full field name
   //   value === User         <-- last field type
   protected _seenFieldNames: Map<string, string> = new Map();
+  // Caches merged fragment subtype names per fragment when mergeFragmentTypes is enabled:
+  //   key === `${fragmentName}:${fragmentSuffix}`
+  //   value === Map<possibleTypeName, generatedFragmentTypeName>
+  protected _mergedFragmentTypeNames: Map<string, Map<string, string>> = new Map();
 
   constructor(
     protected _processor: BaseSelectionSetProcessor<SelectionSetProcessorConfig>,
@@ -145,6 +149,7 @@ export class SelectionSetToObject<
       selectionSet,
     );
     next._seenFieldNames = this._seenFieldNames;
+    next._mergedFragmentTypeNames = this._mergedFragmentTypeNames;
     return next;
   }
 
@@ -316,14 +321,29 @@ export class SelectionSetToObject<
       if (fragmentSpreadObject) {
         const schemaType = this._schema.getType(fragmentSpreadObject.onType);
         const possibleTypesForFragment = getPossibleTypes(this._schema, schemaType);
+        const fragmentSuffix = this._getFragmentSuffix(spread.name.value);
+        const mergedFragmentTypeNames =
+          this._config.mergeFragmentTypes &&
+          this._config.inlineFragmentTypes === 'combine' &&
+          possibleTypesForFragment.length > 1
+            ? this._getMergedFragmentTypeNames(fragmentSpreadObject, fragmentSuffix)
+            : undefined;
 
         for (const possibleType of possibleTypesForFragment) {
-          const fragmentSuffix = this._getFragmentSuffix(spread.name.value);
-          const usage = this.buildFragmentTypeName(
-            spread.name.value,
-            fragmentSuffix,
-            possibleTypesForFragment.length === 1 ? undefined : possibleType.name,
-          );
+          let usage: string;
+          if (mergedFragmentTypeNames) {
+            const mergedUsage = mergedFragmentTypeNames.get(possibleType.name);
+            if (!mergedUsage) {
+              continue;
+            }
+            usage = mergedUsage;
+          } else {
+            usage = this.buildFragmentTypeName(
+              spread.name.value,
+              fragmentSuffix,
+              possibleTypesForFragment.length === 1 ? undefined : possibleType.name,
+            );
+          }
 
           selectionNodesByTypeName[possibleType.name] ||= [];
 
@@ -351,6 +371,69 @@ export class SelectionSetToObject<
     }
 
     return selectionNodesByTypeName;
+  }
+
+  private _getMergedFragmentTypeNames(
+    fragmentSpreadObject: LoadedFragment,
+    fragmentSuffix: string,
+  ): Map<string, string> {
+    const cacheKey = `${fragmentSpreadObject.name}:${fragmentSuffix}`;
+    const cached = this._mergedFragmentTypeNames.get(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
+    const typeNameMap = new Map<string, string>();
+    this._mergedFragmentTypeNames.set(cacheKey, typeNameMap);
+
+    const schemaType = this._schema.getType(fragmentSpreadObject.onType);
+    if (!schemaType) {
+      return typeNameMap;
+    }
+
+    const mergedTypeString = this.buildFragmentTypeName(fragmentSpreadObject.name, fragmentSuffix);
+    const fragmentSelectionSet = this.createNext(
+      schemaType,
+      fragmentSpreadObject.node.selectionSet,
+    );
+    // Keep the caller's compact field-name tracking and extracted type cache untouched
+    // while inspecting the fragment's merged groups.
+    fragmentSelectionSet._seenFieldNames = new Map();
+    const savedTypeCache = this._processor.typeCache;
+    this._processor.typeCache = new Map();
+    let grouped: GroupedStringifiedTypes;
+    let typeNameToGroupKey: Map<string, string> | undefined;
+    try {
+      ({ grouped, typeNameToGroupKey } =
+        fragmentSelectionSet._buildGroupedSelections(mergedTypeString));
+    } finally {
+      this._processor.typeCache = savedTypeCache;
+    }
+
+    const nonEmptyGroupKeys = Object.keys(grouped).filter(
+      groupKey => grouped[groupKey].filter(Boolean).length > 0,
+    );
+
+    if (nonEmptyGroupKeys.length === 1) {
+      const onlyGroupKey = nonEmptyGroupKeys[0];
+      for (const [possibleTypeName, groupKey] of typeNameToGroupKey ?? []) {
+        if (groupKey === onlyGroupKey) {
+          typeNameMap.set(possibleTypeName, mergedTypeString);
+        }
+      }
+    } else if (nonEmptyGroupKeys.length > 1) {
+      const nonEmptySet = new Set(nonEmptyGroupKeys);
+      for (const [possibleTypeName, groupKey] of typeNameToGroupKey ?? []) {
+        if (nonEmptySet.has(groupKey)) {
+          typeNameMap.set(
+            possibleTypeName,
+            this.buildFragmentTypeName(fragmentSpreadObject.name, fragmentSuffix, groupKey),
+          );
+        }
+      }
+    }
+
+    return typeNameMap;
   }
 
   protected flattenSelectionSet(
@@ -500,6 +583,7 @@ export class SelectionSetToObject<
     grouped: GroupedStringifiedTypes;
     dependentTypes: DependentType[];
     mustAddEmptyObject: boolean;
+    typeNameToGroupKey?: Map<string, string>;
   } {
     if (!this._selectionSet?.selections || this._selectionSet.selections.length === 0) {
       return { grouped: {}, mustAddEmptyObject: true, dependentTypes: [] };
@@ -748,6 +832,7 @@ export class SelectionSetToObject<
 
     // For every distinct set of fields, create the corresponding
     // string literal union of typenames.
+    const typeNameToGroupKey = new Map<string, string>();
     const compacted = Object.keys(grouped).reduce<Record<string, string[]>>((acc, key) => {
       const typeNames = grouped[key].types.map(t => t.type);
       // Don't create very large string literal unions. TypeScript
@@ -773,7 +858,7 @@ export class SelectionSetToObject<
         // The keys here will be used to generate intermediary
         // fragment names. To avoid blowing up the type name on large
         // unions, calculate a stable hash here instead.
-        acc[
+        const groupKey =
           selectedTypes.length <= 3
             ? // Remove quote marks to produce a valid type name
               selectedTypes.map(t => t.replace(/'/g, '')).join('_')
@@ -781,13 +866,18 @@ export class SelectionSetToObject<
                 .update(selectedTypes.join() || transformedSet || '')
                 // Remove invalid characters to produce a valid type name
                 .digest('base64')
-                .replace(/[=+/]/g, '')
-        ] = [transformedSet || ''];
+                .replace(/[=+/]/g, '');
+
+        for (const selectedType of selectedTypes) {
+          typeNameToGroupKey.set(selectedType.replace(/'/g, ''), groupKey);
+        }
+
+        acc[groupKey] = [transformedSet || ''];
       }
       return acc;
     }, {});
 
-    return { grouped: compacted, mustAddEmptyObject: false, dependentTypes };
+    return { grouped: compacted, mustAddEmptyObject: false, dependentTypes, typeNameToGroupKey };
   }
 
   protected selectionSetStringFromFields(fields: (string | NameAndType)[]): string | null {
