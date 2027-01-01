@@ -13,6 +13,7 @@ export * from './operation-avoid-optionals.js';
 export * from './operation-declaration-kinds.js';
 export * from './optimize-operations.js';
 export * from './scalars.js';
+export { getSchemaEnumNames } from './schema-lookups.js';
 export * from './selection-set-processor/base.js';
 export * from './selection-set-processor/pre-resolve-types.js';
 export * from './selection-set-to-object.js';

@@ -1,6 +1,7 @@
-import { GraphQLEnumType, GraphQLSchema, isEnumType } from 'graphql';
+import { GraphQLEnumType, GraphQLSchema } from 'graphql';
 import { parseMapper } from './mappers.js';
 import { convertName } from './naming.js';
+import { getSchemaEnumNames } from './schema-lookups.js';
 import type { ConvertFn, EnumValuesMap, ParsedEnumValuesMap } from './types.js';
 
 function escapeString(str: string) {
@@ -26,8 +27,7 @@ export function parseEnumValues({
     };
   };
 }): ParsedEnumValuesMap {
-  const allTypes = schema.getTypeMap();
-  const allEnums = Object.keys(allTypes).filter(t => isEnumType(allTypes[t]));
+  const allEnums = getSchemaEnumNames(schema);
 
   if (typeof mapOrStr === 'object') {
     if (!ignoreEnumValuesFromSchema) {
