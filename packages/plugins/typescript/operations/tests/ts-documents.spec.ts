@@ -6236,5 +6236,313 @@ function test(q: GetEntityBrandDataQuery): void {
         "
       `);
     });
+
+    it('#10276 - generates valid TypeScript when combining inlineFragmentTypes: "combine" and mergeFragmentTypes: true on an interface fragment', async () => {
+      const interfaceSchema = buildSchema(/* GraphQL */ `
+        interface User {
+          id: ID!
+        }
+
+        type UserWithEmail implements User {
+          id: ID!
+          email: String!
+        }
+
+        type UserWithoutEmail implements User {
+          id: ID!
+        }
+
+        type Query {
+          user: User
+          userWithEmail: UserWithEmail
+        }
+      `);
+
+      const ast = parse(/* GraphQL */ `
+        fragment UserDetails on User {
+          id
+        }
+
+        query GetUser {
+          user {
+            ...UserDetails
+          }
+        }
+
+        query GetUserWithEmail {
+          userWithEmail {
+            ...UserDetails
+          }
+        }
+      `);
+
+      const result = await plugin(
+        interfaceSchema,
+        [{ location: 'test-file.ts', document: ast }],
+        { inlineFragmentTypes: 'combine', mergeFragmentTypes: true },
+        { outputFile: '' },
+      );
+
+      expect(result.content).toContain('export type UserDetailsFragment = { id: string };');
+      expect(result.content).not.toContain('UserDetails_UserWithEmail_Fragment');
+      expect(result.content).not.toContain('UserDetails_UserWithoutEmail_Fragment');
+      expect(result.content).toContain(
+        'export type GetUserQuery = { user: UserDetailsFragment | null };',
+      );
+      expect(result.content).toContain(
+        'export type GetUserWithEmailQuery = { userWithEmail: UserDetailsFragment | null };',
+      );
+      validateTs(result, undefined, false, false, [], true);
+    });
+
+    it('#10276 - references merged subtype names when an interface fragment has multiple merged buckets', async () => {
+      const interfaceSchema = buildSchema(/* GraphQL */ `
+        interface User {
+          id: ID!
+        }
+
+        type UserWithEmail implements User {
+          id: ID!
+          email: String!
+        }
+
+        type UserWithoutEmail implements User {
+          id: ID!
+        }
+
+        type GuestUser implements User {
+          id: ID!
+        }
+
+        type Query {
+          user: User
+          guestUser: GuestUser
+          userWithEmail: UserWithEmail
+        }
+      `);
+
+      const ast = parse(/* GraphQL */ `
+        fragment UserDetails on User {
+          id
+          ... on UserWithEmail {
+            email
+          }
+        }
+
+        query GetUser {
+          user {
+            ...UserDetails
+          }
+        }
+
+        query GetGuestUser {
+          guestUser {
+            ...UserDetails
+          }
+        }
+
+        query GetUserWithEmail {
+          userWithEmail {
+            ...UserDetails
+          }
+        }
+      `);
+
+      const result = await plugin(
+        interfaceSchema,
+        [{ location: 'test-file.ts', document: ast }],
+        { inlineFragmentTypes: 'combine', mergeFragmentTypes: true },
+        { outputFile: '' },
+      );
+
+      expect(result.content).toContain('UserDetails_UserWithEmail_Fragment');
+      expect(result.content).toContain('UserDetails_UserWithoutEmail_GuestUser_Fragment');
+      expect(result.content).not.toContain('UserDetails_GuestUser_Fragment');
+      expect(result.content).toContain(
+        'export type GetGuestUserQuery = { guestUser: UserDetails_UserWithoutEmail_GuestUser_Fragment | null };',
+      );
+      expect(result.content).toContain(
+        'export type GetUserWithEmailQuery = { userWithEmail: UserDetails_UserWithEmail_Fragment | null };',
+      );
+      validateTs(result, undefined, false, false, [], true);
+    });
+
+    it('#10276 - references hashed merged subtype names when a merged bucket has more than 3 types and handles nested fragments', async () => {
+      const largeSchema = buildSchema(/* GraphQL */ `
+        interface Node {
+          id: ID!
+        }
+
+        type SpecialNode implements Node {
+          id: ID!
+          special: String!
+        }
+
+        type NodeA implements Node {
+          id: ID!
+        }
+
+        type NodeB implements Node {
+          id: ID!
+        }
+
+        type NodeC implements Node {
+          id: ID!
+        }
+
+        type NodeD implements Node {
+          id: ID!
+        }
+
+        type Query {
+          node: Node
+          nodeD: NodeD
+        }
+      `);
+
+      const ast = parse(/* GraphQL */ `
+        fragment InnerNode on Node {
+          id
+        }
+
+        fragment OuterNode on Node {
+          ...InnerNode
+          ... on SpecialNode {
+            special
+          }
+        }
+
+        query GetNode {
+          node {
+            ...OuterNode
+          }
+        }
+
+        query GetNodeD {
+          nodeD {
+            ...OuterNode
+          }
+        }
+      `);
+
+      const result = await plugin(
+        largeSchema,
+        [{ location: 'test-file.ts', document: ast }],
+        { inlineFragmentTypes: 'combine', mergeFragmentTypes: true },
+        { outputFile: '' },
+      );
+
+      expect(result.content).toContain('export type InnerNodeFragment = { id: string };');
+      expect(result.content).not.toContain('InnerNode_NodeD_Fragment');
+      expect(result.content).not.toContain('OuterNode_NodeD_Fragment');
+      validateTs(result, undefined, false, false, [], true);
+    });
+
+    it('#10276 - skips union members with no selected fields', async () => {
+      const unionSchema = buildSchema(/* GraphQL */ `
+        type A {
+          x: String!
+        }
+
+        type B {
+          y: String!
+        }
+
+        union MyUnion = A | B
+
+        type Query {
+          item: MyUnion
+        }
+      `);
+
+      const ast = parse(/* GraphQL */ `
+        fragment OnlyA on MyUnion {
+          ... on A {
+            x
+          }
+        }
+
+        query GetItem {
+          item {
+            ...OnlyA
+          }
+        }
+      `);
+
+      const result = await plugin(
+        unionSchema,
+        [{ location: 'test-file.ts', document: ast }],
+        { inlineFragmentTypes: 'combine', mergeFragmentTypes: true },
+        { outputFile: '' },
+      );
+
+      expect(result.content).toContain('export type OnlyAFragment = { x: string };');
+      expect(result.content).not.toContain('OnlyA_A_Fragment');
+      expect(result.content).not.toContain('OnlyA_B_Fragment');
+      validateTs(result, undefined, false, false, [], true);
+    });
+
+    it('#10276 - preserves extracted nested field types when query precedes fragment with extractAllFieldsToTypes', async () => {
+      const profileSchema = buildSchema(/* GraphQL */ `
+        type Profile {
+          name: String!
+        }
+
+        interface User {
+          id: ID!
+          profile: Profile!
+        }
+
+        type UserWithEmail implements User {
+          id: ID!
+          profile: Profile!
+          email: String!
+        }
+
+        type UserWithoutEmail implements User {
+          id: ID!
+          profile: Profile!
+        }
+
+        type Query {
+          user: User
+        }
+      `);
+
+      const ast = parse(/* GraphQL */ `
+        query GetUser {
+          user {
+            ...UserDetails
+          }
+        }
+
+        fragment UserDetails on User {
+          id
+          profile {
+            name
+          }
+        }
+      `);
+
+      const result = await plugin(
+        profileSchema,
+        [{ location: 'test-file.ts', document: ast }],
+        {
+          inlineFragmentTypes: 'combine',
+          mergeFragmentTypes: true,
+          extractAllFieldsToTypes: true,
+          extractAllFieldsToTypesCompact: true,
+        },
+        { outputFile: '' },
+      );
+
+      expect(result.content).toContain(
+        'export type UserDetailsFragment_profile = { name: string };',
+      );
+      expect(result.content).toContain(
+        'export type UserDetailsFragment = { id: string, profile: UserDetailsFragment_profile };',
+      );
+      validateTs(result, undefined, false, false, [], true);
+    });
   });
 });
