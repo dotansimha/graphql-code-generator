@@ -22,10 +22,6 @@ function log(msg: string) {
   getLogger().info(`  ${msg}`);
 }
 
-function emitWatching(watchDir: string) {
-  log(`${logSymbols.info} Watching for changes in ${watchDir}...`);
-}
-
 export const createWatcher = (
   initialContext: CodegenContext,
   onNext: (result: Types.FileOutput[]) => Promise<Types.FileOutput[]>,
@@ -51,6 +47,17 @@ export const createWatcher = (
 } => {
   debugLog(`[Watcher] Starting watcher...`);
   let config: Types.Config & { configFilePath?: string } = initialContext.getConfig();
+
+  /** Logs messages that are not about a problem, so they are left out with `errorsOnly` */
+  const logProgress = (msg: string) => {
+    // Read from the context, because it keeps the CLI flags when the config file is reloaded
+    const { errorsOnly, verbose } = initialContext.getConfig();
+    if (!errorsOnly || verbose) {
+      log(msg);
+    }
+  };
+  const emitWatching = (watchDir: string) =>
+    logProgress(`${logSymbols.info} Watching for changes in ${watchDir}...`);
 
   const globalPatternSet = makeGlobalPatternSet(initialContext);
   const localPatternSets = Object.keys(config.generates)
@@ -169,7 +176,7 @@ export const createWatcher = (
             } catch {}
 
             if (eventName === 'update' && config.configFilePath && path === config.configFilePath) {
-              log(`${logSymbols.info} Config file has changed, reloading...`);
+              logProgress(`${logSymbols.info} Config file has changed, reloading...`);
               const context = await loadContext(config.configFilePath);
 
               const newParsedConfig: Types.Config & {
@@ -198,7 +205,7 @@ export const createWatcher = (
     ) => {
       isShutdown = true;
       debugLog(`[Watcher] Shutting down`);
-      log(`Shutting down watch...`);
+      logProgress(`Shutting down watch...`);
 
       const pendingUnsubscribe = watcherSubscription.unsubscribe();
       const pendingBeforeDoneHook = lifecycleHooks(config.hooks).beforeDone();
