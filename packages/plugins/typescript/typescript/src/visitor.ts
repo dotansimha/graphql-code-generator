@@ -2,10 +2,11 @@ import autoBind from 'auto-bind';
 import {
   EnumTypeDefinitionNode,
   FieldDefinitionNode,
-  GraphQLObjectType,
+  GraphQLInterfaceType,
   GraphQLSchema,
   InputValueDefinitionNode,
   isEnumType,
+  isInterfaceType,
   Kind,
   ListTypeNode,
   NamedTypeNode,
@@ -51,6 +52,8 @@ export class TsVisitor<
   TRawConfig extends TypeScriptPluginConfig = TypeScriptPluginConfig,
   TParsedConfig extends TypeScriptPluginParsedConfig = TypeScriptPluginParsedConfig,
 > extends BaseTypesVisitor<TRawConfig, TParsedConfig> {
+  private _implementingTypes = new Map<string, string>();
+
   constructor(
     schema: GraphQLSchema,
     pluginConfig: TRawConfig,
@@ -105,31 +108,35 @@ export class TsVisitor<
     });
   }
 
+  /**
+   * Union of the object types implementing an interface. An interface is referenced by every type
+   * that implements it, so the union is built once per interface.
+   */
+  private getImplementingTypes(interfaceType: GraphQLInterfaceType): string {
+    let implementingTypes = this._implementingTypes.get(interfaceType.name);
+    if (implementingTypes === undefined) {
+      implementingTypes = this._schema
+        .getImplementations(interfaceType)
+        .objects.map(type => this.convertName(type.name))
+        .join(' | ');
+      this._implementingTypes.set(interfaceType.name, implementingTypes);
+    }
+    return implementingTypes;
+  }
+
   protected _getTypeForNode(node: NamedTypeNode, isVisitingInputType: boolean): string {
     const typeAsString = node.name.value;
+    const schemaType = this._schema.getType(typeAsString);
 
-    if (this.config.useImplementingTypes) {
-      const allTypesMap = this._schema.getTypeMap();
-      const implementingTypes: string[] = [];
+    if (this.config.useImplementingTypes && isInterfaceType(schemaType)) {
+      const implementingTypes = this.getImplementingTypes(schemaType);
 
-      // TODO: Move this to a better place, since we are using this logic in some other places as well.
-      for (const graphqlType of Object.values(allTypesMap)) {
-        if (graphqlType instanceof GraphQLObjectType) {
-          const allInterfaces = graphqlType.getInterfaces();
-
-          if (allInterfaces.some(int => typeAsString === int.name)) {
-            implementingTypes.push(this.convertName(graphqlType.name));
-          }
-        }
-      }
-
-      if (implementingTypes.length > 0) {
-        return implementingTypes.join(' | ');
+      if (implementingTypes) {
+        return implementingTypes;
       }
     }
 
     const typeString = super._getTypeForNode(node, isVisitingInputType);
-    const schemaType = this._schema.getType(node.name.value);
 
     if (isEnumType(schemaType)) {
       // futureProofEnums + enumsAsTypes combination adds the future value to the enum type itself
