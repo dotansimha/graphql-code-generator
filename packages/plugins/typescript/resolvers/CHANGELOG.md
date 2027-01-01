@@ -1,5 +1,18 @@
 # @graphql-codegen/typescript-resolvers
 
+## 7.0.2
+
+### Patch Changes
+
+- [#11182](https://github.com/dotansimha/graphql-code-generator/pull/11182)
+  [`caa201f`](https://github.com/dotansimha/graphql-code-generator/commit/caa201f5aee03ec75efe01aa2ab2d2ef2bd1171c)
+  Thanks [@eddeee888](https://github.com/eddeee888)! - fix(docs): correct typo from
+  'typescript-resolver' to 'typescript-resolvers'
+
+- Updated dependencies
+  [[`caa201f`](https://github.com/dotansimha/graphql-code-generator/commit/caa201f5aee03ec75efe01aa2ab2d2ef2bd1171c)]:
+  - @graphql-codegen/visitor-plugin-common@8.0.7
+
 ## 7.0.1
 
 ### Patch Changes
